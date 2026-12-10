@@ -1,0 +1,60 @@
+{
+  "name": "rentgen-react-native",
+  "version": "0.4.0",
+  "description": "RentGen debugger client for React Native apps",
+  "keywords": [
+    "react-native",
+    "debugger",
+    "devtools",
+    "network",
+    "inspector",
+    "redux",
+    "zustand",
+    "asyncstorage",
+    "mmkv",
+    "flipper",
+    "proxyman",
+    "rentgen"
+  ],
+  "homepage": "https://github.com/gennadysx/rentgen-react-native#readme",
+  "bugs": {
+    "url": "https://github.com/gennadysx/rentgen-react-native/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gennadysx/rentgen-react-native.git"
+  },
+  "author": {
+    "name": "GennadySX",
+    "url": "https://github.com/gennadysx"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "react-native": "src/index.ts",
+  "files": [
+    "src",
+    "ios",
+    "android/build.gradle",
+    "android/src",
+    "rentgen-react-native.podspec",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "react-native": ">=0.70"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

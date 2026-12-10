@@ -1,6 +1,34 @@
-# rentgen-react-native
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gennadysx/rentgen-react-native/main/.github/logo.png" alt="RentGen" width="128" height="128">
+</p>
 
-Client for the RentGen debugger. It only runs in development: in a release build `connect()` does nothing and intercepts nothing. No dependencies.
+<h1 align="center">RentGen for React Native</h1>
+
+<p align="center">Network, state, storage, logs and performance of your React Native app in the RentGen debugger.</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/rentgen-react-native"><img src="https://img.shields.io/npm/v/rentgen-react-native?label=npm&color=cb3837" alt="npm"></a>
+  <img src="https://img.shields.io/badge/React%20Native-0.70%2B-61dafb" alt="React%20Native">
+  <img src="https://img.shields.io/badge/iOS-13%2B-lightgrey" alt="iOS">
+  <img src="https://img.shields.io/badge/Android-API%2021%2B-3ddc84" alt="Android">
+  <a href="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml"><img src="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/gennadysx/rentgen-react-native/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
+</p>
+
+<p align="center"><a href="https://github.com/gennadysx/rentgen-docs">Docs</a> · <a href="https://github.com/gennadysx/rentgen-macos">macOS app</a> · <a href="https://github.com/gennadysx/rentgen-windows">Windows app</a> · <a href="https://github.com/gennadysx/rentgen-react-native">React Native</a> · <a href="https://github.com/gennadysx/rentgen-ios">iOS</a> · <a href="https://github.com/gennadysx/rentgen-android">Android</a> · <a href="https://github.com/gennadysx/rentgen-kmp">KMP</a></p>
+
+---
+
+RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxyman. It shows what an app is doing right now and lets you change it while it runs:
+
+- **Network**: every request with headers and bodies, JSON tree and search, cURL, HAR export, repeat and edit-and-repeat.
+- **Rules**: mock responses, breakpoints on request and response with editing, delays and simulated failures.
+- **Logs and errors**: console and system logs, uncaught errors and crashes with stacks.
+- **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
+- **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, UserDefaults, SharedPreferences, editable.
+- **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
+
+This package is the client that goes into your app. It only runs in development: in a release build `connect()` does nothing and intercepts nothing. No dependencies.
 
 ## Requirements
 
@@ -108,6 +136,10 @@ A plugin can be created before `connect()`: it shows up as soon as the app conne
 npx tsc --noEmit -p .
 ```
 
+## Contributing
+
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; every pull request runs CI.
+
 ## License
 
-[Apache-2.0](./LICENSE) © GennadySX
+RentGen is [Apache 2.0 licensed](LICENSE).

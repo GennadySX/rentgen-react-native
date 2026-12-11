@@ -130,11 +130,43 @@ analytics.clear();
 
 A plugin can be created before `connect()`: it shows up as soon as the app connects. A plugin package just exports a function that takes `rentgen` and calls `rentgen.plugin(...)`.
 
-## Type check
+## Project structure
+
+```
+src/                         TypeScript client
+├── index.ts                 public entry: rentgen, types
+├── client.ts                RentgenClient facade and message routing
+├── types.ts, constants.ts
+├── core/
+│   ├── connection.ts        WebSocket, queue, reconnect
+│   └── device.ts            React Native access, host detection, hello
+├── features/
+│   ├── commands.ts          custom and built-in commands
+│   ├── console.ts           console capture
+│   ├── errors.ts            global errors and unhandled rejections
+│   ├── plugins.ts           plugin API
+│   ├── state.ts             Redux, Zustand, state diffs
+│   ├── storage.ts           AsyncStorage, MMKV, custom storage
+│   ├── network/             XHR inspector, rules, mocks, breakpoints
+│   └── performance/         FPS, JS lag, Hermes heap, React renders
+└── utils/                   serialization, diffs, globals
+ios/                         Objective-C native module
+├── RentgenNative.h/.m       bridge module
+└── Metrics/                 frame monitor, CPU/RAM, view counter
+android/src/main/java/com/rentgen/   Kotlin native module
+├── RentgenNativeModule.kt, RentgenNativePackage.kt
+└── metrics/                 frame monitor, process stats, display, views
+```
+
+## Development
 
 ```bash
-npx tsc --noEmit -p .
+npm install
+npm test
+npm run typecheck
 ```
+
+`scripts/check-native.sh` compiles the iOS and Android sources against a local React Native install.
 
 ## Contributing
 

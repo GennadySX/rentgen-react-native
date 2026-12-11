@@ -48,7 +48,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test \"test/*.test.mjs\""
+    "test": "node --experimental-strip-types --import ./test/register.mjs --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "typescript": "^5.4.0",

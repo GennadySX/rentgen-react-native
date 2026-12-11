@@ -1,5 +1,6 @@
 import { Connection } from './core/connection';
 import { hello } from './core/device';
+import { CacheInspector } from './features/cache';
 import { Commands } from './features/commands';
 import { hookConsole, logMessage } from './features/console';
 import { hookErrors } from './features/errors';
@@ -22,6 +23,7 @@ export class RentgenClient {
   private readonly plugins = new Plugins(this.connection);
   private readonly performance = new PerformanceMonitor(this.connection);
   private readonly network = new NetworkInspector(this.connection);
+  private readonly cache = new CacheInspector(this.connection);
 
   connect(options: RentgenOptions = {}): this {
     const dev = typeof __DEV__ !== 'undefined' && !!__DEV__;
@@ -136,6 +138,15 @@ export class RentgenClient {
         break;
       case 'storage.remove':
         this.storages.remove(String(message.name), String(message.key));
+        break;
+      case 'cache.refresh':
+        this.cache.refresh();
+        break;
+      case 'cache.read':
+        this.cache.read(String(message.root), String(message.path));
+        break;
+      case 'cache.delete':
+        this.cache.remove(String(message.root), text(message.path));
         break;
       default:
         break;

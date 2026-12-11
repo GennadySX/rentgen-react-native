@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
+import com.rentgen.cache.CacheInspector
 import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
 import com.rentgen.metrics.ProcessStats
@@ -14,6 +15,7 @@ import com.rentgen.metrics.ViewCounter
 class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   private val frames = FrameMonitor { DisplayInfo.refreshRate(reactApplicationContext.currentActivity) }
   private val process = ProcessStats()
+  private val cache = CacheInspector(context)
 
   override fun getName(): String = NAME
 
@@ -52,6 +54,33 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
       } catch (e: Exception) {
         promise.reject("rentgen", e)
       }
+    }
+  }
+
+  @ReactMethod
+  fun cacheList(limit: Double, promise: Promise) {
+    try {
+      promise.resolve(cache.list(limit.toInt()))
+    } catch (e: Exception) {
+      promise.reject("rentgen", e)
+    }
+  }
+
+  @ReactMethod
+  fun cacheRead(root: String, path: String, maxBytes: Double, promise: Promise) {
+    try {
+      promise.resolve(cache.read(root, path, maxBytes.toInt()))
+    } catch (e: Exception) {
+      promise.reject("rentgen", e)
+    }
+  }
+
+  @ReactMethod
+  fun cacheDelete(root: String, path: String, promise: Promise) {
+    try {
+      promise.resolve(cache.delete(root, path))
+    } catch (e: Exception) {
+      promise.reject("rentgen", e)
     }
   }
 

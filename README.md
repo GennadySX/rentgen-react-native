@@ -26,6 +26,7 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Logs and errors**: console and system logs, uncaught errors and crashes with stacks.
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
 - **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, UserDefaults, SharedPreferences, editable.
+- **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
 This package is the client that goes into your app. It only runs in development: in a release build `connect()` does nothing and intercepts nothing. No dependencies.
@@ -141,6 +142,7 @@ src/                         TypeScript client
 │   ├── connection.ts        WebSocket, queue, reconnect
 │   └── device.ts            React Native access, host detection, hello
 ├── features/
+│   ├── cache.ts             cached files: list, preview, delete
 │   ├── commands.ts          custom and built-in commands
 │   ├── console.ts           console capture
 │   ├── errors.ts            global errors and unhandled rejections
@@ -152,9 +154,11 @@ src/                         TypeScript client
 └── utils/                   serialization, diffs, globals
 ios/                         Objective-C native module
 ├── RentgenNative.h/.m       bridge module
+├── Cache/                   cache inspector, file kinds
 └── Metrics/                 frame monitor, CPU/RAM, view counter
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
+├── cache/                   cache inspector, file kinds, sources
 └── metrics/                 frame monitor, process stats, display, views
 ```
 

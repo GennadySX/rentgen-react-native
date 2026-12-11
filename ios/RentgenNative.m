@@ -1,10 +1,12 @@
 #import "RentgenNative.h"
+#import "RGCacheInspector.h"
 #import "RGFrameMonitor.h"
 #import "RGProcessStats.h"
 #import "RGViewCounter.h"
 
 @implementation RentgenNative {
   RGFrameMonitor *_frames;
+  RGCacheInspector *_cache;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -16,6 +18,7 @@ RCT_EXPORT_MODULE(RentgenNative)
 - (instancetype)init {
   if (self = [super init]) {
     _frames = [RGFrameMonitor new];
+    _cache = [RGCacheInspector new];
   }
   return self;
 }
@@ -51,6 +54,30 @@ RCT_EXPORT_METHOD(sample:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejec
   out[@"views"] = @(count.views);
   out[@"layers"] = @(count.layers);
   resolve(out);
+}
+
+RCT_EXPORT_METHOD(cacheList:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGCacheInspector *cache = _cache;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    resolve([cache listWithLimit:(NSUInteger)limit]);
+  });
+}
+
+RCT_EXPORT_METHOD(cacheRead:(NSString *)root path:(NSString *)path maxBytes:(double)maxBytes resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGCacheInspector *cache = _cache;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSError *error = nil;
+    NSDictionary *out = [cache readRoot:root path:path maxBytes:(NSUInteger)maxBytes error:&error];
+    if (out) resolve(out);
+    else reject(@"rentgen", error.localizedDescription, error);
+  });
+}
+
+RCT_EXPORT_METHOD(cacheDelete:(NSString *)root path:(NSString *)path resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGCacheInspector *cache = _cache;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    resolve(@([cache deleteRoot:root path:path]));
+  });
 }
 
 @end

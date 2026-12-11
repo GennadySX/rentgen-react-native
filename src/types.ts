@@ -8,6 +8,8 @@ export type RentgenOptions = {
   ignoreUrls?: Array<string | RegExp>;
   maxBodySize?: number;
   errors?: boolean;
+  websocket?: boolean;
+  layout?: boolean;
 };
 
 export type ResolvedOptions = Required<Pick<RentgenOptions, 'port' | 'maxBodySize'>> & RentgenOptions;

@@ -27,6 +27,13 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
 - **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, UserDefaults, SharedPreferences, editable.
 - **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
+- **Layout**: component tree with props, flattened styles and frames; the selected component is highlighted on the device.
+- **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; tables and SQL queries from the debugger.
+- **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
+- **Navigation and queries**: React Navigation stack with navigate and back; TanStack Query cache with invalidate, refetch, reset and remove.
+- **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
+- **Analytics**: events sent to Firebase, Amplitude, Segment, Mixpanel or anything else, in one feed.
+- **Push and deep links**: send a test push payload to your handler or open a deep link.
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
 This package is the client that goes into your app. It only runs in development: in a release build `connect()` does nothing and intercepts nothing. No dependencies.
@@ -87,8 +94,17 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackStorage(name, adapter)` | Custom storage via `all`, `set`, `remove` |
 | `command(name, title, run, { arg })` | Registers a command for the Commands tab |
 | `log(...args)` | Writes to RentGen logs without touching the console |
+| `trackSQLite(name, db)` | expo-sqlite or op-sqlite database: tables and SQL |
+| `trackWatermelonDB(database, name?)` | WatermelonDB tables and raw SQL |
+| `trackRealm(realm, name?)` | Realm objects, queried as `Type where <filter>` |
+| `trackDatabase(name, adapter)` | Any database via `{ kind, tables, query }` |
+| `trackNavigation(navigationRef)` | React Navigation stack, navigate and back from the debugger |
+| `trackQueryClient(queryClient)` | TanStack Query cache, invalidate and refetch from the debugger |
+| `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
+| `analytics(provider, name, params)` | Sends one analytics event by hand |
+| `onPush(handler)` | Receives test pushes sent from the debugger |
 
-`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `ignoreUrls`, `maxBodySize`, `force`.
+`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `ignoreUrls`, `maxBodySize`, `force`.
 
 After the first snapshot, Redux and Zustand state is sent only as changes, so a large tree does not slow the app down.
 
@@ -103,6 +119,20 @@ rentgen.trackRedux(store);
 ```
 
 Without the middleware actions are still visible, except those dispatched inside thunks.
+
+### Navigation, queries, databases, analytics
+
+```ts
+const navigationRef = createNavigationContainerRef();
+rentgen.trackNavigation(navigationRef);
+rentgen.trackQueryClient(queryClient);
+rentgen.trackSQLite('app.db', db);
+rentgen.wrapAnalytics('Firebase', analytics());
+rentgen.wrapAnalytics('Amplitude', amplitude);
+rentgen.onPush((payload) => handleNotification(payload));
+```
+
+The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
 
 ### Network rules
 
@@ -146,19 +176,31 @@ src/                         TypeScript client
 │   ├── commands.ts          custom and built-in commands
 │   ├── console.ts           console capture
 │   ├── errors.ts            global errors and unhandled rejections
+│   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
+│   ├── push.ts              test pushes and deep links
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
+│   ├── analytics/           analytics feed and wrappers
+│   ├── database/            database adapters and SQL runner
+│   ├── layout/              component tree, frames, highlight
+│   ├── navigation/          React Navigation state
 │   ├── network/             XHR inspector, rules, mocks, breakpoints
-│   └── performance/         FPS, JS lag, Hermes heap, React renders
-└── utils/                   serialization, diffs, globals
+│   ├── performance/         FPS, JS lag, Hermes heap, React renders
+│   ├── query/               TanStack Query cache
+│   └── websocket/           WebSocket frames
+└── utils/                   serialization, diffs, globals, React internals
 ios/                         Objective-C native module
 ├── RentgenNative.h/.m       bridge module
 ├── Cache/                   cache inspector, file kinds
+├── Inspect/                 on-device highlight
+├── Logs/                    OSLogStore reader
 └── Metrics/                 frame monitor, CPU/RAM, view counter
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
+├── inspect/                 on-device highlight
+├── logs/                    logcat reader
 └── metrics/                 frame monitor, process stats, display, views
 ```
 

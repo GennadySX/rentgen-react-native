@@ -1,12 +1,15 @@
 #import "RentgenNative.h"
 #import "RGCacheInspector.h"
 #import "RGFrameMonitor.h"
+#import "RGHighlighter.h"
+#import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGViewCounter.h"
 
 @implementation RentgenNative {
   RGFrameMonitor *_frames;
   RGCacheInspector *_cache;
+  RGHighlighter *_highlighter;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -19,6 +22,7 @@ RCT_EXPORT_MODULE(RentgenNative)
   if (self = [super init]) {
     _frames = [RGFrameMonitor new];
     _cache = [RGCacheInspector new];
+    _highlighter = [RGHighlighter new];
   }
   return self;
 }
@@ -29,6 +33,10 @@ RCT_EXPORT_MODULE(RentgenNative)
 
 - (void)invalidate {
   [_frames stop];
+  RGHighlighter *highlighter = _highlighter;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [highlighter hide];
+  });
 }
 
 RCT_EXPORT_METHOD(start) {
@@ -77,6 +85,20 @@ RCT_EXPORT_METHOD(cacheDelete:(NSString *)root path:(NSString *)path resolve:(RC
   RGCacheInspector *cache = _cache;
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
     resolve(@([cache deleteRoot:root path:path]));
+  });
+}
+
+RCT_EXPORT_METHOD(highlight:(double)x y:(double)y width:(double)width height:(double)height) {
+  if (width <= 0 || height <= 0) [_highlighter hide];
+  else [_highlighter showFrame:CGRectMake(x, y, width, height)];
+}
+
+RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSError *error = nil;
+    NSArray *entries = RGReadNativeLogs(since, (NSUInteger)limit, &error);
+    if (entries) resolve(entries);
+    else reject(@"rentgen", error.localizedDescription ?: @"Native logs are unavailable", error);
   });
 }
 

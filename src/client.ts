@@ -1,14 +1,25 @@
 import { Connection } from './core/connection';
 import { hello } from './core/device';
 import { CacheInspector } from './features/cache';
+import { AnalyticsTracker } from './features/analytics/tracker';
 import { Commands } from './features/commands';
+import { expoSQLiteAdapter, opSQLiteAdapter, realmAdapter, watermelonAdapter } from './features/database/adapters';
+import type { DatabaseAdapter } from './features/database/adapters';
+import { DatabaseInspector } from './features/database/inspector';
 import { hookConsole, logMessage } from './features/console';
 import { hookErrors } from './features/errors';
+import { LayoutInspector } from './features/layout/inspector';
+import { NativeLogs } from './features/nativeLogs';
+import { NavigationTracker } from './features/navigation/tracker';
 import { NetworkInspector } from './features/network/inspector';
 import { PerformanceMonitor } from './features/performance/monitor';
 import { Plugins } from './features/plugins';
+import { PushSimulator } from './features/push';
+import type { PushHandler } from './features/push';
+import { QueryTracker } from './features/query/tracker';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
+import { WebSocketInspector } from './features/websocket/inspector';
 import type { Plugin, PluginOptions, RentgenOptions, StorageAdapter, Store } from './types';
 
 declare const __DEV__: boolean | undefined;
@@ -24,6 +35,14 @@ export class RentgenClient {
   private readonly performance = new PerformanceMonitor(this.connection);
   private readonly network = new NetworkInspector(this.connection);
   private readonly cache = new CacheInspector(this.connection);
+  private readonly layout = new LayoutInspector(this.connection);
+  private readonly databases = new DatabaseInspector(this.connection);
+  private readonly websockets = new WebSocketInspector(this.connection);
+  private readonly navigation = new NavigationTracker(this.connection);
+  private readonly queries = new QueryTracker(this.connection);
+  private readonly analyticsTracker = new AnalyticsTracker(this.connection);
+  private readonly nativeLogs = new NativeLogs(this.connection);
+  private readonly pushes = new PushSimulator(this.connection);
 
   connect(options: RentgenOptions = {}): this {
     const dev = typeof __DEV__ !== 'undefined' && !!__DEV__;
@@ -34,6 +53,8 @@ export class RentgenClient {
     if (resolved.console !== false) hookConsole(this.connection);
     if (resolved.network !== false) this.network.hook();
     if (resolved.errors !== false) hookErrors(this.connection);
+    if (resolved.websocket !== false) this.websockets.hook();
+    if (resolved.layout !== false) this.layout.attach();
     this.commands.registerBuiltins();
     this.connection.start({
       onOpen: () => this.onOpen(),
@@ -78,6 +99,43 @@ export class RentgenClient {
     this.storages.track(name, adapter);
   }
 
+  trackDatabase(name: string, adapter: DatabaseAdapter): void {
+    this.databases.track(name, adapter);
+  }
+
+  trackSQLite(name: string, db: any): void {
+    const adapter = db && typeof db.getAllAsync === 'function' ? expoSQLiteAdapter(db) : opSQLiteAdapter(db);
+    this.databases.track(name, adapter);
+  }
+
+  trackWatermelonDB(database: any, name = 'WatermelonDB'): void {
+    this.databases.track(name, watermelonAdapter(database));
+  }
+
+  trackRealm(realm: any, name = 'Realm'): void {
+    this.databases.track(name, realmAdapter(realm));
+  }
+
+  trackNavigation(navigationRef: any): () => void {
+    return this.navigation.track(navigationRef);
+  }
+
+  trackQueryClient(queryClient: any): () => void {
+    return this.queries.track(queryClient);
+  }
+
+  analytics(provider: string, name: string, params?: unknown): void {
+    this.analyticsTracker.event(provider, name, params);
+  }
+
+  wrapAnalytics<T extends object>(provider: string, instance: T, methods?: Record<string, string>): T {
+    return this.analyticsTracker.wrap(provider, instance, methods);
+  }
+
+  onPush(handler: PushHandler): () => void {
+    return this.pushes.onPush(handler);
+  }
+
   plugin(options: PluginOptions): Plugin {
     return this.plugins.create(options);
   }
@@ -94,11 +152,15 @@ export class RentgenClient {
     this.connection.flush();
     this.states.pushAll();
     this.storages.pushAll();
+    this.databases.list();
+    this.navigation.push();
+    this.queries.push();
   }
 
   private onClose(): void {
     this.network.breakpoints.releaseAll();
     this.performance.stop();
+    this.nativeLogs.stop();
   }
 
   private handle(message: any): void {
@@ -147,6 +209,45 @@ export class RentgenClient {
         break;
       case 'cache.delete':
         this.cache.remove(String(message.root), text(message.path));
+        break;
+      case 'layout.refresh':
+        this.layout.refresh();
+        break;
+      case 'layout.highlight':
+        this.layout.highlight(message.id ? String(message.id) : null);
+        break;
+      case 'db.refresh':
+        this.databases.list();
+        break;
+      case 'db.query':
+        this.databases.query(String(message.name), String(message.sql), text(message.id));
+        break;
+      case 'nav.refresh':
+        this.navigation.push();
+        break;
+      case 'nav.navigate':
+        this.navigation.navigate(String(message.name), message.params);
+        break;
+      case 'nav.back':
+        this.navigation.back();
+        break;
+      case 'query.refresh':
+        this.queries.push();
+        break;
+      case 'query.action':
+        this.queries.act(String(message.action), text(message.hash));
+        break;
+      case 'nlog.start':
+        this.nativeLogs.start();
+        break;
+      case 'nlog.stop':
+        this.nativeLogs.stop();
+        break;
+      case 'push':
+        this.pushes.push(message.payload);
+        break;
+      case 'deeplink':
+        this.pushes.deeplink(String(message.url));
         break;
       default:
         break;

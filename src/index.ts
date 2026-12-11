@@ -1,6 +1,8 @@
 import { RentgenClient } from './client';
 
 export type { Plugin, PluginOptions, RentgenOptions, StorageAdapter } from './types';
+export type { DatabaseAdapter, QueryResult } from './features/database/adapters';
+export { expoSQLiteAdapter, opSQLiteAdapter, realmAdapter, watermelonAdapter } from './features/database/adapters';
 export { RentgenClient };
 
 export const rentgen = new RentgenClient();

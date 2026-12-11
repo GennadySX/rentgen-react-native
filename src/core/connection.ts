@@ -62,7 +62,7 @@ export class Connection {
   }
 
   private connect(): void {
-    const WS = g.WebSocket;
+    const WS = g.__RENTGEN_ORIGINAL_WS__ || g.WebSocket;
     if (!WS) return;
     const host = this.options.host || detectHost();
     let socket: any;

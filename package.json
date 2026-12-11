@@ -1,6 +1,6 @@
 {
   "name": "rentgen-react-native",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "RentGen debugger client for React Native apps",
   "keywords": [
     "react-native",

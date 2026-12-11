@@ -1,17 +1,6 @@
-import { g } from '../../utils/global';
+import { componentName, onCommit } from '../../utils/react';
 
 export type RenderStat = { count: number; ms: number };
-
-function componentName(type: any): string {
-  if (!type) return '';
-  if (typeof type === 'function') return type.displayName || type.name || '';
-  if (typeof type === 'object') {
-    if (type.displayName) return type.displayName;
-    if (type.render) return type.render.displayName || type.render.name || '';
-    if (type.type) return componentName(type.type);
-  }
-  return '';
-}
 
 export class RenderProfiler {
   commits = 0;
@@ -25,22 +14,7 @@ export class RenderProfiler {
   }
 
   attach(): () => void {
-    const hook = g.__REACT_DEVTOOLS_GLOBAL_HOOK__;
-    if (!hook) return () => {};
-    const self = this;
-    const original = hook.onCommitFiberRoot;
-    const wrapped = function (this: unknown, _id: unknown, root: any) {
-      try {
-        self.onCommit(root);
-      } catch (e) {
-      }
-      if (typeof original === 'function') return original.apply(this, arguments as any);
-      return undefined;
-    };
-    hook.onCommitFiberRoot = wrapped;
-    return () => {
-      if (hook.onCommitFiberRoot === wrapped) hook.onCommitFiberRoot = original;
-    };
+    return onCommit((root) => this.onCommit(root));
   }
 
   top(limit: number): Array<{ name: string; count: number; ms: number }> {

@@ -7,6 +7,8 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
 import com.rentgen.cache.CacheInspector
+import com.rentgen.inspect.Highlighter
+import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
 import com.rentgen.metrics.ProcessStats
@@ -16,6 +18,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val frames = FrameMonitor { DisplayInfo.refreshRate(reactApplicationContext.currentActivity) }
   private val process = ProcessStats()
   private val cache = CacheInspector(context)
+  private val highlighter = Highlighter()
 
   override fun getName(): String = NAME
 
@@ -31,6 +34,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
 
   override fun invalidate() {
     stop()
+    UiThreadUtil.runOnUiThread { highlighter.hide() }
     super.invalidate()
   }
 
@@ -82,6 +86,26 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
     } catch (e: Exception) {
       promise.reject("rentgen", e)
     }
+  }
+
+  @ReactMethod
+  fun highlight(x: Double, y: Double, width: Double, height: Double) {
+    UiThreadUtil.runOnUiThread {
+      val activity = reactApplicationContext.currentActivity
+      if (activity == null || width <= 0 || height <= 0) highlighter.hide()
+      else highlighter.show(activity, x, y, width, height)
+    }
+  }
+
+  @ReactMethod
+  fun nativeLogs(since: Double, limit: Double, promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(NativeLogs.read(since, limit.toInt()))
+      } catch (e: Exception) {
+        promise.reject("rentgen", e)
+      }
+    }.start()
   }
 
   companion object {

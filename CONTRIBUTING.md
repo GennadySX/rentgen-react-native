@@ -24,4 +24,4 @@ npm test
 
 ## License
 
-By contributing you agree that your work is released under the [Apache License 2.0](./LICENSE).
+By contributing you agree that your work is released under the [RentGen SDK License](./LICENSE).

@@ -22,6 +22,13 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
 
   override fun getName(): String = NAME
 
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun randomBytes(count: Double): String {
+    val bytes = ByteArray(count.toInt().coerceIn(0, 1024))
+    java.security.SecureRandom().nextBytes(bytes)
+    return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+  }
+
   @ReactMethod
   fun start() {
     UiThreadUtil.runOnUiThread { frames.start() }

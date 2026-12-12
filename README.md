@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/iOS-13%2B-lightgrey" alt="iOS">
   <img src="https://img.shields.io/badge/Android-API%2021%2B-3ddc84" alt="Android">
   <a href="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml"><img src="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/gennadysx/rentgen-react-native/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
+  <a href="https://github.com/gennadysx/rentgen-react-native/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-RentGen%20SDK-blue" alt="License"></a>
 </p>
 
 <p align="center"><a href="https://github.com/gennadysx/rentgen-docs">Docs</a> · <a href="https://github.com/gennadysx/rentgen-macos">macOS app</a> · <a href="https://github.com/gennadysx/rentgen-windows">Windows app</a> · <a href="https://github.com/gennadysx/rentgen-react-native">React Native</a> · <a href="https://github.com/gennadysx/rentgen-ios">iOS</a> · <a href="https://github.com/gennadysx/rentgen-android">Android</a> · <a href="https://github.com/gennadysx/rentgen-kmp">KMP</a></p>
@@ -140,6 +140,12 @@ Mocks, breakpoints, delays and failures are set up in RentGen on the Rules tab; 
 
 Android emulator and USB device: `adb reverse tcp:9797 tcp:9797`.
 
+## Security
+
+The client only talks to the official RentGen desktop app. On connect it asks the app for its certificate, checks that it is signed by RentGen and that the app holds the certified key, then encrypts every message (X25519, HKDF-SHA256, ChaCha20-Poly1305). A debugger that cannot prove it is RentGen receives nothing. The desktop app gets its certificate once online and keeps it for 90 days.
+
+The protocol is described in the [docs](https://rentgen.dev/docs/protocol).
+
 ## Plugins
 
 You can add your own tab to RentGen from the app or from a separate npm package; no desktop code is needed. A plugin has an event feed (a table with JSON details), a data tree and buttons.
@@ -220,4 +226,4 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License
 
-RentGen is [Apache 2.0 licensed](LICENSE).
+The SDK is free to use with RentGen under the [RentGen SDK License](LICENSE). Versions before 0.6.0 were released under the Apache License 2.0. Third-party notices are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).

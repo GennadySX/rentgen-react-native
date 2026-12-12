@@ -5,6 +5,7 @@
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGViewCounter.h"
+#import <Security/Security.h>
 
 @implementation RentgenNative {
   RGFrameMonitor *_frames;
@@ -16,6 +17,13 @@ RCT_EXPORT_MODULE(RentgenNative)
 
 + (BOOL)requiresMainQueueSetup {
   return NO;
+}
+
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
+  NSUInteger size = (NSUInteger)MAX(0, MIN(count, 1024));
+  NSMutableData *data = [NSMutableData dataWithLength:size];
+  if (size > 0 && SecRandomCopyBytes(kSecRandomDefault, size, data.mutableBytes) != errSecSuccess) return @"";
+  return [data base64EncodedStringWithOptions:0];
 }
 
 - (instancetype)init {

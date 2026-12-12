@@ -1,7 +1,8 @@
-import { DEFAULT_MAX_BODY, DEFAULT_PORT, MAX_QUEUE, RETRY_MS } from '../constants';
+import { DEFAULT_MAX_BODY, DEFAULT_PORT, HANDSHAKE_MS, MAX_QUEUE, RETRY_MS } from '../constants';
 import type { Message, RentgenOptions, ResolvedOptions } from '../types';
 import { g } from '../utils/global';
 import { detectHost } from './device';
+import { SecureSession } from './secure';
 
 export type ConnectionHandlers = {
   onOpen: () => void;
@@ -17,6 +18,8 @@ export class Connection {
   private queue: string[] = [];
   private retryTimer: any = null;
   private handlers: ConnectionHandlers | null = null;
+  private secure: SecureSession | null = null;
+  private handshakeTimer: any = null;
 
   configure(options: RentgenOptions): void {
     this.options = { ...this.options, ...options };
@@ -49,8 +52,9 @@ export class Connection {
   }
 
   sendRaw(text: string): void {
+    if (!this.secure || !this.secure.ready) return;
     try {
-      this.socket.send(text);
+      this.socket.send(this.secure.seal(text));
     } catch (e) {
     }
   }
@@ -74,16 +78,50 @@ export class Connection {
     }
     this.socket = socket;
     socket.onopen = () => {
-      this.open = true;
-      if (this.handlers) this.handlers.onOpen();
+      if (this.socket !== socket) return;
+      let session: SecureSession;
+      try {
+        session = new SecureSession();
+        socket.send(session.init());
+      } catch (e) {
+        this.drop(socket);
+        return;
+      }
+      this.secure = session;
+      this.handshakeTimer = g.setTimeout(() => this.drop(socket), HANDSHAKE_MS);
     };
     socket.onmessage = (event: any) => {
+      if (this.socket !== socket || !this.secure) return;
+      let message: any;
       try {
-        if (this.handlers) this.handlers.onMessage(JSON.parse(String(event.data)));
+        message = JSON.parse(String(event.data));
+      } catch (e) {
+        return;
+      }
+      if (!this.secure.ready) {
+        if (!this.secure.accept(message)) {
+          this.drop(socket);
+          return;
+        }
+        this.clearHandshake();
+        this.open = true;
+        if (this.handlers) this.handlers.onOpen();
+        return;
+      }
+      const text = this.secure.open(message);
+      if (text === null) {
+        this.drop(socket);
+        return;
+      }
+      try {
+        if (this.handlers) this.handlers.onMessage(JSON.parse(text));
       } catch (e) {
       }
     };
     socket.onclose = () => {
+      if (this.socket !== socket) return;
+      this.clearHandshake();
+      this.secure = null;
       this.open = false;
       this.socket = null;
       if (this.handlers) this.handlers.onClose();
@@ -91,6 +129,32 @@ export class Connection {
     };
     socket.onerror = () => {
     };
+  }
+
+  get secured(): boolean {
+    return !!this.secure && this.secure.ready;
+  }
+
+  private clearHandshake(): void {
+    if (this.handshakeTimer) g.clearTimeout(this.handshakeTimer);
+    this.handshakeTimer = null;
+  }
+
+  private drop(socket: any): void {
+    this.clearHandshake();
+    try {
+      socket.close();
+    } catch (e) {
+    }
+    if (this.socket === socket) {
+      this.socket = null;
+      this.secure = null;
+      if (this.open) {
+        this.open = false;
+        if (this.handlers) this.handlers.onClose();
+      }
+      this.scheduleRetry();
+    }
   }
 
   private scheduleRetry(): void {

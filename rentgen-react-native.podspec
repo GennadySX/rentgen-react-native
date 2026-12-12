@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.version      = package["version"]
   s.summary      = "Native metrics for the RentGen debugger"
   s.homepage     = package["homepage"]
-  s.license      = package["license"]
+  s.license      = { :type => "RentGen SDK License", :file => "LICENSE" }
   s.authors      = package["author"]["name"]
   s.platforms    = { :ios => "13.0" }
   s.source       = { :git => "https://github.com/gennadysx/rentgen-react-native.git", :tag => "v#{s.version}" }

@@ -1,0 +1,37 @@
+{
+  "protocol": "rentgen-sec-v1",
+  "rootPublicKey": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "deviceSeed": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+  "devicePublicKey": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=",
+  "sdkEphemeralSeed": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+  "sdkEphemeralPublic": "Xf7dO2vUf2+ijuFdlp1bsOpTd01Ii9r53xxuASSz7yI=",
+  "sdkNonce": "BQUFBQUFBQUFBQUFBQUFBQ==",
+  "desktopEphemeralSeed": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+  "desktopEphemeralPublic": "rAGyIJ6GNU+4UyN7XeD0+rE8f8v0M6YcAZNpYX/s8Qs=",
+  "cert": "eyJ2IjoxLCJ0eXAiOiJyZ2NlcnQiLCJwayI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwicGxhbiI6ImZyZWUiLCJwbGF0Zm9ybSI6Im1hY29zIiwiaWF0IjoxNzk3MDAwMDAwMDAwLCJleHAiOjE4MDQ3NzYwMDAwMDAsImtpZCI6IjIyYTk0ZGU3ZmFmYWI4ZDMifQ.LaZRiAk7iHGY5bBIiWW51dBo0R1brTki9Qii_BKUPsZBXFkiWCyKkZpxANsHEvaRpYlX--C2l7UU1chK0MuUBA",
+  "transcriptSha256": "1f3801563c46a9c5c66a0fbd311e4d0dad1932c2f956df9d80874f4689e3e174",
+  "signature": "KdpDArFg22olV+pg+n71bJh5PlCw069VwsrJc6wr97XCObWtXvP1cEPjE5zrtmhTE4M/FgV6mTZi1cpHVKnQBA==",
+  "shared": "QOR6P1Jb3KxJHUGJeNfbWvYjrHr+diPG14pdT86dD2M=",
+  "sdkToDesktopKey": "nx/gFps0l35ILA76x6hsj5wkyk038MGoJP+GHeep9pg=",
+  "desktopToSdkKey": "v0Hz0IVJMvapt3FnCBXTudMmfunQACr/TVG9zy47agk=",
+  "frames": [
+    {
+      "direction": "sdkToDesktop",
+      "counter": 0,
+      "plaintext": "{\"t\":\"hello\",\"app\":\"MyApp\",\"platform\":\"ios\",\"sdk\":\"rn\"}",
+      "sealed": "L+vOFrGo67BUrfAWvGoMZW4ZwFrhzzBnfHdromfeVHy8K9q3jS/mI9ousMHkmtJPl/QtzWvLn6JUF0DXAfGU4kr0Ypoiuh8="
+    },
+    {
+      "direction": "desktopToSdk",
+      "counter": 0,
+      "plaintext": "{\"t\":\"run\",\"id\":\"1\",\"name\":\"rentgen.reload\"}",
+      "sealed": "AhoFkpv/sjMWqPDEG8I4z2UnbeWsgr/J8zVt85L5NearaJegde2Alp6hZTBEH+ASDhodh/rx1sIjrYn2"
+    },
+    {
+      "direction": "sdkToDesktop",
+      "counter": 1,
+      "plaintext": "{\"t\":\"hello\",\"app\":\"MyApp\",\"platform\":\"ios\",\"sdk\":\"rn\"}",
+      "sealed": "CT2aDv7bXpTk134IICeFrmSxStPr71DSoCDgE7OKzCsaeujXqjAFX6Wv5ArMYHYQxlPAf7646nnnfRfek2FACSw4yRKss/s="
+    }
+  ]
+}

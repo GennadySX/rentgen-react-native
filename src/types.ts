@@ -10,6 +10,7 @@ export type RentgenOptions = {
   errors?: boolean;
   websocket?: boolean;
   layout?: boolean;
+  testing?: boolean;
 };
 
 export type ResolvedOptions = Required<Pick<RentgenOptions, 'port' | 'maxBodySize'>> & RentgenOptions;

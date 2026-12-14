@@ -104,7 +104,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
 
-`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `ignoreUrls`, `maxBodySize`, `force`.
+`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
 
 After the first snapshot, Redux and Zustand state is sent only as changes, so a large tree does not slow the app down.
 
@@ -137,6 +137,26 @@ The layout inspector needs nothing: it reads the React tree from the commits tha
 ### Network rules
 
 Mocks, breakpoints, delays and failures are set up in RentGen on the Rules tab; nothing is needed in the app code. A request matched by a rule is sent through a separate `XMLHttpRequest`, and the app receives the finished response. Other requests go through as usual.
+
+### E2E tests
+
+The Tests tab in RentGen runs scenarios against the connected app: mocks, deep links, commands, taps, typing, waits for requests and screens, checks on state, logs and errors. Taps and typing find the element by its `testID`, so give the buttons and inputs a test uses a `testID`:
+
+```tsx
+<Pressable testID="checkout.pay" onPress={pay} />
+<TextInput testID="login.email" onChangeText={setEmail} onSubmitEditing={submit} />
+```
+
+`test.tap` calls the nearest `onPress`, `test.type` calls `onChangeText` and, if asked, `onSubmitEditing`. While RentGen records, presses and text changes on elements with a `testID` are reported back and become test steps. Recording wraps `onPress` and `onChangeText` of elements created with a `testID` after `connect()`; pass `testing: false` to `connect` to turn it off.
+
+| Message | Direction | Fields |
+| --- | --- | --- |
+| `test.tap` | RentGen → app | `id`, `testID` |
+| `test.type` | RentGen → app | `id`, `testID`, `text`, `submit?` |
+| `test.exists` | RentGen → app | `id`, `testID` |
+| `test.record` | RentGen → app | `on` |
+| `test.result` | app → RentGen | `id`, `ok`, `error` |
+| `test.event` | app → RentGen | `kind` (`tap` or `type`), `testID`, `text?` |
 
 Android emulator and USB device: `adb reverse tcp:9797 tcp:9797`.
 
@@ -194,6 +214,7 @@ src/                         TypeScript client
 │   ├── network/             XHR inspector, rules, mocks, breakpoints
 │   ├── performance/         FPS, JS lag, Hermes heap, React renders
 │   ├── query/               TanStack Query cache
+│   ├── testing/             e2e driver: tap, type, exists, recording
 │   └── websocket/           WebSocket frames
 └── utils/                   serialization, diffs, globals, React internals
 ios/                         Objective-C native module

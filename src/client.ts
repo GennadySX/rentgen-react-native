@@ -19,6 +19,7 @@ import type { PushHandler } from './features/push';
 import { QueryTracker } from './features/query/tracker';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
+import { TestDriver } from './features/testing/driver';
 import { WebSocketInspector } from './features/websocket/inspector';
 import type { Plugin, PluginOptions, RentgenOptions, StorageAdapter, Store } from './types';
 
@@ -43,6 +44,7 @@ export class RentgenClient {
   private readonly analyticsTracker = new AnalyticsTracker(this.connection);
   private readonly nativeLogs = new NativeLogs(this.connection);
   private readonly pushes = new PushSimulator(this.connection);
+  private readonly testing = new TestDriver(this.connection);
 
   connect(options: RentgenOptions = {}): this {
     const dev = typeof __DEV__ !== 'undefined' && !!__DEV__;
@@ -55,6 +57,7 @@ export class RentgenClient {
     if (resolved.errors !== false) hookErrors(this.connection);
     if (resolved.websocket !== false) this.websockets.hook();
     if (resolved.layout !== false) this.layout.attach();
+    if (resolved.testing !== false) this.testing.attach();
     this.commands.registerBuiltins();
     this.connection.start({
       onOpen: () => this.onOpen(),
@@ -161,6 +164,7 @@ export class RentgenClient {
     this.network.breakpoints.releaseAll();
     this.performance.stop();
     this.nativeLogs.stop();
+    this.testing.record(false);
   }
 
   private handle(message: any): void {
@@ -248,6 +252,18 @@ export class RentgenClient {
         break;
       case 'deeplink':
         this.pushes.deeplink(String(message.url));
+        break;
+      case 'test.tap':
+        this.testing.tap(text(message.id), String(message.testID));
+        break;
+      case 'test.type':
+        this.testing.type(text(message.id), String(message.testID), text(message.text), !!message.submit);
+        break;
+      case 'test.exists':
+        this.testing.exists(text(message.id), String(message.testID));
+        break;
+      case 'test.record':
+        this.testing.record(!!message.on);
         break;
       default:
         break;

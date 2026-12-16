@@ -1,6 +1,6 @@
 {
   "name": "rentgen-react-native",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "RentGen debugger client for React Native apps",
   "keywords": [
     "react-native",
@@ -16,7 +16,7 @@
     "proxyman",
     "rentgen"
   ],
-  "homepage": "https://github.com/gennadysx/rentgen-react-native#readme",
+  "homepage": "https://rentgen.dev/docs/integrations/react-native",
   "bugs": {
     "url": "https://github.com/gennadysx/rentgen-react-native/issues"
   },

@@ -12,10 +12,10 @@
   <img src="https://img.shields.io/badge/iOS-13%2B-lightgrey" alt="iOS">
   <img src="https://img.shields.io/badge/Android-API%2021%2B-3ddc84" alt="Android">
   <a href="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml"><img src="https://github.com/gennadysx/rentgen-react-native/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/gennadysx/rentgen-react-native/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-RentGen%20SDK-blue" alt="License"></a>
+  <a href="https://rentgen.dev/license/sdk"><img src="https://img.shields.io/badge/license-RentGen%20SDK-blue" alt="License"></a>
 </p>
 
-<p align="center"><a href="https://github.com/gennadysx/rentgen-docs">Docs</a> · <a href="https://github.com/gennadysx/rentgen-macos">macOS app</a> · <a href="https://github.com/gennadysx/rentgen-windows">Windows app</a> · <a href="https://github.com/gennadysx/rentgen-react-native">React Native</a> · <a href="https://github.com/gennadysx/rentgen-ios">iOS</a> · <a href="https://github.com/gennadysx/rentgen-android">Android</a> · <a href="https://github.com/gennadysx/rentgen-kmp">KMP</a></p>
+<p align="center"><a href="https://rentgen.dev/docs/integrations/react-native">Docs</a> · <a href="https://rentgen.dev/docs/protocol">Protocol</a> · <a href="https://rentgen.dev/download">macOS app</a> · <a href="https://rentgen.dev/download#windows">Windows app</a> · <a href="https://rentgen.dev/docs/integrations/ios">iOS</a> · <a href="https://rentgen.dev/docs/integrations/android">Android</a> · <a href="https://rentgen.dev/docs/integrations/kmp">KMP</a> · <a href="https://rentgen.dev">rentgen.dev</a></p>
 
 ---
 
@@ -37,6 +37,8 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
 This package is the client that goes into your app. It only runs in development: in a release build `connect()` does nothing and intercepts nothing. No dependencies.
+
+Full documentation: **[rentgen.dev/docs](https://rentgen.dev/docs/integrations/react-native)**.
 
 ## Requirements
 

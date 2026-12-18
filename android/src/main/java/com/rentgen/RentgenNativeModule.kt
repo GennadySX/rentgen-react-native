@@ -13,6 +13,7 @@ import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
 import com.rentgen.metrics.ProcessStats
 import com.rentgen.metrics.ViewCounter
+import com.rentgen.push.PushDelivery
 
 class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   private val frames = FrameMonitor { DisplayInfo.refreshRate(reactApplicationContext.currentActivity) }
@@ -111,6 +112,17 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.resolve(NativeLogs.read(since, limit.toInt()))
       } catch (e: Exception) {
         promise.reject("rentgen", e)
+      }
+    }.start()
+  }
+
+  @ReactMethod
+  fun deliverPush(json: String, promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(PushDelivery.deliver(reactApplicationContext, json))
+      } catch (e: Throwable) {
+        promise.reject("rentgen", e.message ?: e.toString(), e)
       }
     }.start()
   }

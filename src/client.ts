@@ -15,7 +15,7 @@ import { NetworkInspector } from './features/network/inspector';
 import { PerformanceMonitor } from './features/performance/monitor';
 import { Plugins } from './features/plugins';
 import { PushSimulator } from './features/push';
-import type { PushHandler } from './features/push';
+import type { PushHandler, PushTokenOptions } from './features/push';
 import { QueryTracker } from './features/query/tracker';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
@@ -139,6 +139,10 @@ export class RentgenClient {
     return this.pushes.onPush(handler);
   }
 
+  setPushToken(token: string, options?: PushTokenOptions): void {
+    this.pushes.setPushToken(token, options);
+  }
+
   plugin(options: PluginOptions): Plugin {
     return this.plugins.create(options);
   }
@@ -151,6 +155,7 @@ export class RentgenClient {
     this.states.resetSent();
     this.connection.sendRaw(JSON.stringify(hello(this.connection.options.name)));
     this.commands.send();
+    this.pushes.sendToken();
     this.plugins.sendAll();
     this.connection.flush();
     this.states.pushAll();
@@ -249,6 +254,9 @@ export class RentgenClient {
         break;
       case 'push':
         this.pushes.push(message.payload);
+        break;
+      case 'push.deliver':
+        this.pushes.deliver(message.payload);
         break;
       case 'deeplink':
         this.pushes.deeplink(String(message.url));

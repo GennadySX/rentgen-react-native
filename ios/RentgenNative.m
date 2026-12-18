@@ -4,6 +4,7 @@
 #import "RGHighlighter.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
+#import "RGPushDelivery.h"
 #import "RGViewCounter.h"
 #import <Security/Security.h>
 
@@ -107,6 +108,19 @@ RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromi
     NSArray *entries = RGReadNativeLogs(since, (NSUInteger)limit, &error);
     if (entries) resolve(entries);
     else reject(@"rentgen", error.localizedDescription ?: @"Native logs are unavailable", error);
+  });
+}
+
+RCT_EXPORT_METHOD(deliverPush:(NSString *)json resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+  id userInfo = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+  if (![userInfo isKindOfClass:[NSDictionary class]]) {
+    reject(@"rentgen", @"Push payload is not a JSON object", nil);
+    return;
+  }
+  RGDeliverPush(userInfo, ^(NSString *path, NSError *error) {
+    if (path) resolve(path);
+    else reject(@"rentgen", error.localizedDescription, error);
   });
 }
 

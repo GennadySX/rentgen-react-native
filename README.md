@@ -105,6 +105,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
+| `setPushToken(token, { env? })` | Sends the device push token (APNs hex or FCM) to RentGen, again after every reconnect; `env` is `'sandbox'` or `'production'` |
 
 `connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
 
@@ -132,9 +133,14 @@ rentgen.trackSQLite('app.db', db);
 rentgen.wrapAnalytics('Firebase', analytics());
 rentgen.wrapAnalytics('Amplitude', amplitude);
 rentgen.onPush((payload) => handleNotification(payload));
+rentgen.setPushToken(token);
 ```
 
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
+
+### Pushes to real devices
+
+In the Push tab choose System push and the Device target. On iOS RentGen sends a real APNs push with your APNs key to the token from `setPushToken`. On Android it sends the payload to the SDK over the debugger connection, no FCM and no root needed: the SDK calls your `onPush` handlers, then hands the message to your app's `FirebaseMessagingService.onMessageReceived` if the app has one (found by reflection, the SDK has no Firebase dependency), otherwise posts a local notification on the `rentgen_push` channel. On iOS the same message posts a local notification and calls `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` if your app delegate implements it. In Expo Go or without the native module only the `onPush` handlers run.
 
 ### Network rules
 
@@ -206,7 +212,7 @@ src/                         TypeScript client
 │   ├── errors.ts            global errors and unhandled rejections
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
-│   ├── push.ts              test pushes and deep links
+│   ├── push.ts              test pushes, push token, device pushes, deep links
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
 │   ├── analytics/           analytics feed and wrappers
@@ -224,13 +230,15 @@ ios/                         Objective-C native module
 ├── Cache/                   cache inspector, file kinds
 ├── Inspect/                 on-device highlight
 ├── Logs/                    OSLogStore reader
-└── Metrics/                 frame monitor, CPU/RAM, view counter
+├── Metrics/                 frame monitor, CPU/RAM, view counter
+└── Push/                    local notification and app delegate delivery
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
 ├── inspect/                 on-device highlight
 ├── logs/                    logcat reader
-└── metrics/                 frame monitor, process stats, display, views
+├── metrics/                 frame monitor, process stats, display, views
+└── push/                    FirebaseMessagingService by reflection, local notification
 ```
 
 ## Development

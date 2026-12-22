@@ -106,6 +106,9 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
 | `setPushToken(token, { env? })` | Sends the device push token (APNs hex or FCM) to RentGen, again after every reconnect; `env` is `'sandbox'` or `'production'` |
+| `subscribeToTopic(topic)`, `unsubscribeFromTopic(topic)` | Calls Firebase if the app has it and records the topic for the debugger; the promise rejects if Firebase fails |
+| `trackTopicSubscribe(topic, error?)`, `trackTopicUnsubscribe(topic, error?)` | Only records a subscription you made yourself |
+| `trackFirebaseMessaging(messaging())` | Records every `subscribeToTopic` and `unsubscribeFromTopic` call of `@react-native-firebase/messaging` |
 
 `connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
 
@@ -141,6 +144,17 @@ The layout inspector needs nothing: it reads the React tree from the commits tha
 ### Pushes to real devices
 
 In the Push tab choose System push and the Device target. On iOS RentGen sends a real APNs push with your APNs key to the token from `setPushToken`. On Android it sends the payload to the SDK over the debugger connection, no FCM and no root needed: the SDK calls your `onPush` handlers, then hands the message to your app's `FirebaseMessagingService.onMessageReceived` if the app has one (found by reflection, the SDK has no Firebase dependency), otherwise posts a local notification on the `rentgen_push` channel. On iOS the same message posts a local notification and calls `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` if your app delegate implements it. In Expo Go or without the native module only the `onPush` handlers run.
+
+### Push topics
+
+Google keeps topic subscriptions and does not let anyone read them back, so the SDK remembers them itself and reports them to the debugger. If the app uses `@react-native-firebase/messaging`, one line is enough and your own calls stay as they are:
+
+```ts
+import messaging from '@react-native-firebase/messaging';
+rentgen.trackFirebaseMessaging(messaging());
+```
+
+Otherwise call `rentgen.subscribeToTopic('news')`: the native module finds Firebase Messaging in the app and calls it, or only records the topic when there is none. A failed call does not change the list. The list is kept by the native module between launches (without it, only in memory) and sent again after every reconnect. Subscriptions made before the SDK was added, or on your server, are not in it.
 
 ### Network rules
 
@@ -213,6 +227,7 @@ src/                         TypeScript client
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
 │   ├── push.ts              test pushes, push token, device pushes, deep links
+│   ├── topics.ts            push topic subscriptions
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
 │   ├── analytics/           analytics feed and wrappers
@@ -231,14 +246,14 @@ ios/                         Objective-C native module
 ├── Inspect/                 on-device highlight
 ├── Logs/                    OSLogStore reader
 ├── Metrics/                 frame monitor, CPU/RAM, view counter
-└── Push/                    local notification and app delegate delivery
+└── Push/                    local notification, app delegate delivery, Firebase topics
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
 ├── inspect/                 on-device highlight
 ├── logs/                    logcat reader
 ├── metrics/                 frame monitor, process stats, display, views
-└── push/                    FirebaseMessagingService by reflection, local notification
+└── push/                    FirebaseMessagingService and topics by reflection, local notification
 ```
 
 ## Development

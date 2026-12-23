@@ -24,3 +24,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+  native-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir "$RUNNER_TEMP/rn" && cd "$RUNNER_TEMP/rn" && npm init -y >/dev/null && npm i --no-save --ignore-scripts --legacy-peer-deps react-native@0.81.6 >/dev/null
+          cd "$GITHUB_WORKSPACE"
+          RN_DIR="$RUNNER_TEMP/rn/node_modules/react-native" scripts/check-native.sh > out.txt 2>&1 || true
+          cat out.txt
+          grep -q "^iOS OK" out.txt

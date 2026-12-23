@@ -13,6 +13,8 @@ import com.facebook.react.bridge.WritableMap
 import com.rentgen.cache.CacheInspector
 import com.rentgen.crash.CrashReporter
 import com.rentgen.inspect.Highlighter
+import com.rentgen.location.LocationFix
+import com.rentgen.location.MockLocation
 import com.rentgen.inspect.LayoutCapture
 import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
@@ -32,6 +34,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val highlighter = Highlighter()
   private val stores = Stores(context)
   private val sqlite = SQLiteFiles(context)
+  private val location by lazy { MockLocation(context.applicationContext) }
   private val crashes = CrashReporter(context.applicationContext, "rentgen-rn")
   private val layout = LayoutCapture()
 
@@ -167,6 +170,22 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.reject("rentgen", e.message ?: e.toString(), e)
       }
     }.start()
+  }
+
+  @ReactMethod
+  fun locationInstall() {
+    Thread { location.recover() }.start()
+  }
+
+  @ReactMethod
+  fun locationSet(fix: ReadableMap, promise: Promise) = background(promise) {
+    location.set(LocationFix(fix.getDouble("lat"), fix.getDouble("lon"), fix.getDouble("alt"), fix.getDouble("acc"), fix.getDouble("speed"), fix.getDouble("course")))
+  }
+
+  @ReactMethod
+  fun locationClear(promise: Promise) = background(promise) {
+    location.clear()
+    null
   }
 
   @ReactMethod

@@ -3,6 +3,7 @@ import { hello } from './core/device';
 import { CacheInspector } from './features/cache';
 import { AnalyticsTracker } from './features/analytics/tracker';
 import { CrashReports } from './features/crashes';
+import { LocationSimulator } from './features/location';
 import { Commands } from './features/commands';
 import { expoSQLiteAdapter, opSQLiteAdapter, realmAdapter, watermelonAdapter } from './features/database/adapters';
 import type { DatabaseAdapter } from './features/database/adapters';
@@ -56,6 +57,7 @@ export class RentgenClient {
   private readonly crashes = new CrashReports(this.connection);
   private readonly pushes = new PushSimulator(this.connection);
   private readonly topics = new TopicTracker(this.connection);
+  private readonly location = new LocationSimulator(this.connection);
   private readonly testing = new TestDriver(this.connection);
   private readonly natives = new NativeStores();
 
@@ -75,6 +77,7 @@ export class RentgenClient {
     if (resolved.layout !== false) this.layout.attach();
     if (resolved.testing !== false) this.testing.attach();
     if (resolved.nativeDatabases !== false) this.databases.setDiscovery(() => this.natives.databases());
+    this.location.install();
     this.commands.registerBuiltins();
     this.connection.start({
       onOpen: () => this.onOpen(),
@@ -241,6 +244,7 @@ export class RentgenClient {
     this.pushes.sendSamples();
     this.pushes.sendToken();
     this.topics.send();
+    this.location.send();
     this.plugins.sendAll();
     this.connection.flush();
     if (this.connection.options.errors !== false) this.crashes.send();
@@ -348,6 +352,12 @@ export class RentgenClient {
         break;
       case 'push.deliver':
         this.pushes.deliver(message.payload);
+        break;
+      case 'location.set':
+        this.location.set(message);
+        break;
+      case 'location.clear':
+        this.location.clear();
         break;
       case 'deeplink':
         this.pushes.deeplink(String(message.url));

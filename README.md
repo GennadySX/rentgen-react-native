@@ -238,6 +238,20 @@ The Tests tab in RentGen runs scenarios against the connected app: mocks, deep l
 
 Android emulator and USB device: `adb reverse tcp:9797 tcp:9797`.
 
+### Simulated location
+
+The Location tab of RentGen puts the app at any point on the map or moves it along a route. Emulators and phones with Android 12 or newer connected over adb need nothing from the SDK. On other phones the SDK feeds the GPS and network providers itself. Android asks you to allow it once:
+
+```sh
+adb shell appops set <your.package> android:mock_location allow
+```
+
+The app still needs permission to use location. Reset the location in RentGen when you are done; if the app was killed, the SDK removes the simulated point on the next connection.
+
+In the iOS Simulator this needs nothing from the SDK. On a real iPhone the SDK answers instead of Core Location: `startUpdatingLocation()`, `requestLocation()`, significant changes and `CLLocationManager.location` return the simulated point. `CLLocationUpdate.liveUpdates` and region monitoring are not simulated there.
+
+Rebuild the native app after updating the package.
+
 ## Security
 
 The client only talks to the official RentGen desktop app. On connect it asks the app for its certificate, checks that it is signed by RentGen and that the app holds the certified key, then encrypts every message (X25519, HKDF-SHA256, ChaCha20-Poly1305). A debugger that cannot prove it is RentGen receives nothing. The desktop app gets its certificate once online and keeps it for 90 days.
@@ -281,6 +295,7 @@ src/                         TypeScript client
 │   ├── console.ts           console capture
 │   ├── crashes.ts           native crash reports from the previous launch
 │   ├── errors.ts            global errors and unhandled rejections
+│   ├── location.ts          simulated GPS location
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
 │   ├── push.ts              test pushes, push token, device pushes, deep links
@@ -303,6 +318,7 @@ ios/                         Objective-C native module
 ├── Cache/                   cache inspector, file kinds
 ├── Crash/                   signals, NSException, thread stacks
 ├── Inspect/                 on-device highlight
+├── Location/                CLLocationManager with a simulated point
 ├── Logs/                    OSLogStore reader
 ├── Metrics/                 frame monitor, CPU/RAM, view counter
 └── Push/                    local notification, app delegate delivery, Firebase topics
@@ -311,6 +327,7 @@ android/src/main/java/com/rentgen/   Kotlin native module
 ├── cache/                   cache inspector, file kinds, sources
 ├── crash/                   exceptions, ANRs, native crashes
 ├── inspect/                 on-device highlight
+├── location/                mock location providers
 ├── logs/                    logcat reader
 ├── metrics/                 frame monitor, process stats, display, views
 └── push/                    FirebaseMessagingService and topics by reflection, local notification

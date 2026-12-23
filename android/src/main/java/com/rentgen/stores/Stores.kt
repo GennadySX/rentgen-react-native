@@ -12,6 +12,7 @@ class Stores(private val context: Context) {
     File(context.applicationInfo.dataDir, "shared_prefs").listFiles()
       ?.filter { it.name.endsWith(".xml") }
       ?.map { it.name.removeSuffix(".xml") }
+      ?.filter { it != "rentgen-location" }
       ?.sorted() ?: emptyList()
 
   private fun dataStoreFiles(): List<File> =

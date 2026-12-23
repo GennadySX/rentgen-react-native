@@ -1,4 +1,4 @@
-export const VERSION = '0.6.0';
+export const VERSION = '0.9.0';
 export const DEFAULT_PORT = 9797;
 export const DEFAULT_MAX_BODY = 300000;
 export const MAX_QUEUE = 500;

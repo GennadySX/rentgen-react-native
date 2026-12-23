@@ -5,6 +5,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.UiThreadUtil
 import com.rentgen.cache.CacheInspector
 import com.rentgen.crash.CrashReporter
@@ -14,6 +15,9 @@ import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
 import com.rentgen.metrics.ProcessStats
 import com.rentgen.metrics.ViewCounter
+import com.rentgen.push.FirebaseTopics
+import com.rentgen.push.PushDelivery
+import com.rentgen.push.TopicStore
 
 class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   private val frames = FrameMonitor { DisplayInfo.refreshRate(reactApplicationContext.currentActivity) }
@@ -131,6 +135,41 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.reject("rentgen", e)
       }
     }.start()
+  }
+
+  @ReactMethod
+  fun deliverPush(json: String, promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(PushDelivery.deliver(reactApplicationContext, json))
+      } catch (e: Throwable) {
+        promise.reject("rentgen", e.message ?: e.toString(), e)
+      }
+    }.start()
+  }
+
+  @ReactMethod
+  fun loadTopics(promise: Promise) {
+    try {
+      val out = Arguments.createArray()
+      TopicStore(reactApplicationContext).load().forEach { out.pushString(it) }
+      promise.resolve(out)
+    } catch (e: Exception) {
+      promise.reject("rentgen", e)
+    }
+  }
+
+  @ReactMethod
+  fun saveTopics(topics: ReadableArray) {
+    TopicStore(reactApplicationContext).save((0 until topics.size()).mapNotNull { topics.getString(it) }.toSet())
+  }
+
+  @ReactMethod
+  fun firebaseTopic(subscribe: Boolean, topic: String, promise: Promise) {
+    val called = FirebaseTopics { Class.forName(it, true, reactApplicationContext.classLoader) }.call(subscribe, topic) { error ->
+      if (error == null) promise.resolve(true) else promise.reject("rentgen", error)
+    }
+    if (!called) promise.resolve(false)
   }
 
   companion object {

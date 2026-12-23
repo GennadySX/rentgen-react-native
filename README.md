@@ -32,7 +32,7 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
 - **Navigation and queries**: React Navigation stack with navigate and back; TanStack Query cache with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
-- **Analytics**: events sent to Firebase, Amplitude, Segment, Mixpanel or anything else, in one feed.
+- **Analytics**: events sent to Firebase, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust and others, in one feed.
 - **Push and deep links**: send a test push payload to your handler or open a deep link.
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
@@ -102,9 +102,14 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackDatabase(name, adapter)` | Any database via `{ kind, tables, query }` |
 | `trackNavigation(navigationRef)` | React Navigation stack, navigate and back from the debugger |
 | `trackQueryClient(queryClient)` | TanStack Query cache, invalidate and refetch from the debugger |
-| `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
-| `analytics(provider, name, params)` | Sends one analytics event by hand |
+| `wrapAnalytics(provider, instance)` | Mirrors the calls of an analytics SDK |
+| `analytics(provider, name, params, kind?)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
+| `pushSamples(list)` | Push payloads of your app, offered in the debugger's Samples menu |
+| `setPushToken(token, { env? })` | Sends the device push token (APNs hex or FCM) to RentGen, again after every reconnect; `env` is `'sandbox'` or `'production'` |
+| `subscribeToTopic(topic)`, `unsubscribeFromTopic(topic)` | Calls Firebase if the app has it and records the topic for the debugger; the promise rejects if Firebase fails |
+| `trackTopicSubscribe(topic, error?)`, `trackTopicUnsubscribe(topic, error?)` | Only records a subscription you made yourself |
+| `trackFirebaseMessaging(messaging())` | Records every `subscribeToTopic` and `unsubscribeFromTopic` call of `@react-native-firebase/messaging` |
 
 `connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
 
@@ -131,10 +136,37 @@ rentgen.trackQueryClient(queryClient);
 rentgen.trackSQLite('app.db', db);
 rentgen.wrapAnalytics('Firebase', analytics());
 rentgen.wrapAnalytics('Amplitude', amplitude);
+rentgen.wrapAnalytics('Sentry', Sentry);
+rentgen.wrapAnalytics('AppMetrica', AppMetrica);
+rentgen.wrapAnalytics('AppsFlyer', appsFlyer);
 rentgen.onPush((payload) => handleNotification(payload));
+rentgen.pushSamples([
+  { name: 'Open notifications', payload: { title: 'Hi', body: 'You have news', data: { to_screen: 'notifications' } } },
+  { name: 'Open a car', payload: { title: 'New price', body: 'Tap to open', data: { action: 'open_car', car_id: '42' } } },
+]);
+rentgen.setPushToken(token);
 ```
 
+In RentGen the Push tab can also send a system push: a real notification with a banner through the iOS Simulator (`xcrun simctl push`) or an Android emulator (an FCM message over `adb`, which needs `adb root`), so it goes through your app's own notification code.
+
+`wrapAnalytics` knows the methods of Firebase Analytics, Crashlytics, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust, Facebook App Events, CleverTap and Braze. The provider is chosen by the name you pass. Any other SDK works through common names such as `logEvent`, `track` or `reportEvent`, and a third argument maps its own methods: `wrapAnalytics('MyTracker', tracker, { send: 'event' })`. Sentry console and network breadcrumbs are skipped, because Logs and Network already show them.
+
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
+
+### Pushes to real devices
+
+In the Push tab choose System push and the Device target. On iOS RentGen sends a real APNs push with your APNs key to the token from `setPushToken`. On Android it sends the payload to the SDK over the debugger connection, no FCM and no root needed: the SDK calls your `onPush` handlers, then hands the message to your app's `FirebaseMessagingService.onMessageReceived` if the app has one (found by reflection, the SDK has no Firebase dependency), otherwise posts a local notification on the `rentgen_push` channel. On iOS the same message posts a local notification and calls `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` if your app delegate implements it. In Expo Go or without the native module only the `onPush` handlers run.
+
+### Push topics
+
+Google keeps topic subscriptions and does not let anyone read them back, so the SDK remembers them itself and reports them to the debugger. If the app uses `@react-native-firebase/messaging`, one line is enough and your own calls stay as they are:
+
+```ts
+import messaging from '@react-native-firebase/messaging';
+rentgen.trackFirebaseMessaging(messaging());
+```
+
+Otherwise call `rentgen.subscribeToTopic('news')`: the native module finds Firebase Messaging in the app and calls it, or only records the topic when there is none. A failed call does not change the list. The list is kept by the native module between launches (without it, only in memory) and sent again after every reconnect. Subscriptions made before the SDK was added, or on your server, are not in it.
 
 ### Network rules
 
@@ -207,7 +239,8 @@ src/                         TypeScript client
 │   ├── errors.ts            global errors and unhandled rejections
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
-│   ├── push.ts              test pushes and deep links
+│   ├── push.ts              test pushes, push token, device pushes, deep links
+│   ├── topics.ts            push topic subscriptions
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
 │   ├── analytics/           analytics feed and wrappers
@@ -226,14 +259,16 @@ ios/                         Objective-C native module
 ├── Crash/                   signals, NSException, thread stacks
 ├── Inspect/                 on-device highlight
 ├── Logs/                    OSLogStore reader
-└── Metrics/                 frame monitor, CPU/RAM, view counter
+├── Metrics/                 frame monitor, CPU/RAM, view counter
+└── Push/                    local notification, app delegate delivery, Firebase topics
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
 ├── crash/                   exceptions, ANRs, native crashes
 ├── inspect/                 on-device highlight
 ├── logs/                    logcat reader
-└── metrics/                 frame monitor, process stats, display, views
+├── metrics/                 frame monitor, process stats, display, views
+└── push/                    FirebaseMessagingService and topics by reflection, local notification
 ```
 
 ## Development

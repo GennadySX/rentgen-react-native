@@ -219,6 +219,19 @@ test('test pushes reach onPush handlers and deep links open', async () => {
   assert.deepEqual(opened, ['myapp://product/3']);
 });
 
+test('push samples reach the debugger', async () => {
+  const from = dbg.mark();
+  rentgen.pushSamples([
+    { name: 'Notifications', payload: { data: { to_screen: 'notifications' } } },
+    { name: 'Car', payload: '{"data":{"action":"open_car","car_id":"1"}}' },
+  ]);
+  const m = await dbg.next((x) => x.t === 'push.samples', from);
+  assert.deepEqual(m.list, [
+    { name: 'Notifications', payload: '{"data":{"to_screen":"notifications"}}' },
+    { name: 'Car', payload: '{"data":{"action":"open_car","car_id":"1"}}' },
+  ]);
+});
+
 test('native logs are polled while enabled', async () => {
   logs.push({ ts: Date.now(), level: 'error', tag: 'OkHttp', msg: 'timeout' });
   const from = dbg.mark();

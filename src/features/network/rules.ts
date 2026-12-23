@@ -8,6 +8,9 @@ export type Rule = {
   headers?: Record<string, string>;
   body?: string;
   delayMs?: number;
+  downKbps?: number;
+  upKbps?: number;
+  loss?: number;
   onRequest?: boolean;
   onResponse?: boolean;
   error?: string;

@@ -6,10 +6,14 @@ import { startDebugger, tick } from './debugger.mjs';
 const highlights = [];
 const opened = [];
 const logs = [{ ts: 1000, level: 'info', tag: 'Rentgen', msg: 'boot' }];
+let crashInstalls = 0;
+let crashes = [{ t: 'error', kind: 'crash', name: 'SIGSEGV', msg: 'boom', stack: '', previous: true, crash: { type: 'signal', threads: [] } }];
 const RN = {
   NativeModules: {
     RentgenNative: {
       highlight: (x, y, w, h) => highlights.push([x, y, w, h]),
+      crashInstall: () => { crashInstalls += 1; },
+      crashTake: async () => { const out = JSON.stringify(crashes); crashes = []; return out; },
       nativeLogs: async (since) => logs.filter((l) => l.ts >= since),
     },
   },
@@ -236,4 +240,12 @@ test('native logs are polled while enabled', async () => {
   assert.equal(batch.entries.at(-1).msg, 'timeout');
   dbg.send({ t: 'nlog.stop' });
   await dbg.next((m) => m.t === 'nlog.status' && m.running === false, from);
+});
+
+test('native crashes from the previous launch are sent after connect', async () => {
+  const report = await dbg.next((m) => m.t === 'error' && m.kind === 'crash', 0);
+  assert.equal(crashInstalls, 1);
+  assert.equal(report.name, 'SIGSEGV');
+  assert.equal(report.crash.type, 'signal');
+  assert.deepEqual(crashes, []);
 });

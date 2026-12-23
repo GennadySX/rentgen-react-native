@@ -1,5 +1,6 @@
 #import "RentgenNative.h"
 #import "RGCacheInspector.h"
+#import "RGCrash.h"
 #import "RGFrameMonitor.h"
 #import "RGHighlighter.h"
 #import "RGNativeLogs.h"
@@ -19,6 +20,11 @@
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
+
+static NSString *RGCrashFile(void) {
+  NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
+  return [caches stringByAppendingPathComponent:@"rentgen-rn-crash.txt"];
+}
 
 + (BOOL)requiresMainQueueSetup {
   return NO;
@@ -106,6 +112,22 @@ RCT_EXPORT_METHOD(cacheDelete:(NSString *)root path:(NSString *)path resolve:(RC
 RCT_EXPORT_METHOD(highlight:(double)x y:(double)y width:(double)width height:(double)height) {
   if (width <= 0 || height <= 0) [_highlighter hide];
   else [_highlighter showFrame:CGRectMake(x, y, width, height)];
+}
+
+RCT_EXPORT_METHOD(crashInstall) {
+  RGCrashInstall(RGCrashFile());
+}
+
+RCT_EXPORT_METHOD(crashTake:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSDictionary *report = RGCrashTake(RGCrashFile());
+    if (!report || ![NSJSONSerialization isValidJSONObject:report]) {
+      resolve(@"[]");
+      return;
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@[report] options:0 error:nil];
+    resolve(data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"[]");
+  });
 }
 
 RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {

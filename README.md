@@ -23,7 +23,7 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 
 - **Network**: every request with headers and bodies, JSON tree and search, cURL, HAR export, repeat and edit-and-repeat.
 - **Rules**: mock responses, breakpoints on request and response with editing, delays and simulated failures.
-- **Logs and errors**: console and system logs, uncaught errors and crashes with stacks.
+- **Logs and errors**: console and system logs, uncaught JS errors and rejections, native crashes on iOS and Android and ANRs, with the stacks of all threads. Native crashes are reported on the next launch.
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
 - **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, editable; with the native module, also UserDefaults (and App Group suites), SharedPreferences and DataStore (read only), found without any setup.
 - **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
@@ -236,6 +236,7 @@ src/                         TypeScript client
 │   ├── cache.ts             cached files: list, preview, delete
 │   ├── commands.ts          custom and built-in commands
 │   ├── console.ts           console capture
+│   ├── crashes.ts           native crash reports from the previous launch
 │   ├── errors.ts            global errors and unhandled rejections
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
@@ -257,6 +258,7 @@ src/                         TypeScript client
 ios/                         Objective-C native module
 ├── RentgenNative.h/.m       bridge module
 ├── Cache/                   cache inspector, file kinds
+├── Crash/                   signals, NSException, thread stacks
 ├── Inspect/                 on-device highlight
 ├── Logs/                    OSLogStore reader
 ├── Metrics/                 frame monitor, CPU/RAM, view counter
@@ -264,6 +266,7 @@ ios/                         Objective-C native module
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
+├── crash/                   exceptions, ANRs, native crashes
 ├── inspect/                 on-device highlight
 ├── logs/                    logcat reader
 ├── metrics/                 frame monitor, process stats, display, views

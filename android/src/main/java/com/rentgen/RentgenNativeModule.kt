@@ -10,6 +10,7 @@ import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
 import com.rentgen.cache.CacheInspector
+import com.rentgen.crash.CrashReporter
 import com.rentgen.inspect.Highlighter
 import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
@@ -29,6 +30,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val highlighter = Highlighter()
   private val stores = Stores(context)
   private val sqlite = SQLiteFiles(context)
+  private val crashes = CrashReporter(context.applicationContext, "rentgen-rn")
 
   override fun getName(): String = NAME
 
@@ -112,6 +114,22 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
       if (activity == null || width <= 0 || height <= 0) highlighter.hide()
       else highlighter.show(activity, x, y, width, height)
     }
+  }
+
+  @ReactMethod
+  fun crashInstall() {
+    crashes.install()
+  }
+
+  @ReactMethod
+  fun crashTake(promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(crashes.take())
+      } catch (e: Exception) {
+        promise.reject("rentgen", e)
+      }
+    }.start()
   }
 
   @ReactMethod

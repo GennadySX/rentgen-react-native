@@ -51,7 +51,7 @@
     @"manufacturer": @"Apple",
     @"model": process.environment[@"SIMULATOR_DEVICE_NAME"] ?: device.model,
     @"modelId": simulated ?: @(system.machine),
-    @"simulator": @(simulated != nil),
+    @"simulator": simulated ? @YES : @NO,
     @"os": device.systemVersion,
 #if defined(__x86_64__)
     @"arch": @"x86_64",

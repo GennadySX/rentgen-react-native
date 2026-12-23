@@ -129,8 +129,8 @@ export class RentgenClient {
     return this.queries.track(queryClient);
   }
 
-  analytics(provider: string, name: string, params?: unknown): void {
-    this.analyticsTracker.event(provider, name, params);
+  analytics(provider: string, name: string, params?: unknown, kind?: string): void {
+    this.analyticsTracker.event(provider, name, params, kind);
   }
 
   wrapAnalytics<T extends object>(provider: string, instance: T, methods?: Record<string, string>): T {

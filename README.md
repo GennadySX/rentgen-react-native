@@ -32,7 +32,7 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
 - **Navigation and queries**: React Navigation stack with navigate and back; TanStack Query cache with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
-- **Analytics**: events sent to Firebase, Amplitude, Segment, Mixpanel or anything else, in one feed.
+- **Analytics**: events sent to Firebase, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust and others, in one feed.
 - **Push and deep links**: send a test push payload to your handler or open a deep link.
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
@@ -102,8 +102,8 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackDatabase(name, adapter)` | Any database via `{ kind, tables, query }` |
 | `trackNavigation(navigationRef)` | React Navigation stack, navigate and back from the debugger |
 | `trackQueryClient(queryClient)` | TanStack Query cache, invalidate and refetch from the debugger |
-| `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
-| `analytics(provider, name, params)` | Sends one analytics event by hand |
+| `wrapAnalytics(provider, instance)` | Mirrors the calls of an analytics SDK |
+| `analytics(provider, name, params, kind?)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
 | `pushSamples(list)` | Push payloads of your app, offered in the debugger's Samples menu |
 | `setPushToken(token, { env? })` | Sends the device push token (APNs hex or FCM) to RentGen, again after every reconnect; `env` is `'sandbox'` or `'production'` |
@@ -136,6 +136,9 @@ rentgen.trackQueryClient(queryClient);
 rentgen.trackSQLite('app.db', db);
 rentgen.wrapAnalytics('Firebase', analytics());
 rentgen.wrapAnalytics('Amplitude', amplitude);
+rentgen.wrapAnalytics('Sentry', Sentry);
+rentgen.wrapAnalytics('AppMetrica', AppMetrica);
+rentgen.wrapAnalytics('AppsFlyer', appsFlyer);
 rentgen.onPush((payload) => handleNotification(payload));
 rentgen.pushSamples([
   { name: 'Open notifications', payload: { title: 'Hi', body: 'You have news', data: { to_screen: 'notifications' } } },
@@ -145,6 +148,8 @@ rentgen.setPushToken(token);
 ```
 
 In RentGen the Push tab can also send a system push: a real notification with a banner through the iOS Simulator (`xcrun simctl push`) or an Android emulator (an FCM message over `adb`, which needs `adb root`), so it goes through your app's own notification code.
+
+`wrapAnalytics` knows the methods of Firebase Analytics, Crashlytics, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust, Facebook App Events, CleverTap and Braze. The provider is chosen by the name you pass. Any other SDK works through common names such as `logEvent`, `track` or `reportEvent`, and a third argument maps its own methods: `wrapAnalytics('MyTracker', tracker, { send: 'event' })`. Sentry console and network breadcrumbs are skipped, because Logs and Network already show them.
 
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
 

@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
@@ -15,6 +16,7 @@ import com.rentgen.device.DeviceReport
 import com.rentgen.device.Emulator
 import com.rentgen.device.SpeedTest
 import com.rentgen.inspect.Highlighter
+import com.rentgen.inspect.LayoutCapture
 import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
@@ -34,6 +36,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val stores = Stores(context)
   private val sqlite = SQLiteFiles(context)
   private val crashes = CrashReporter(context.applicationContext, "rentgen-rn")
+  private val layout = LayoutCapture()
 
   override fun getName(): String = NAME
 
@@ -153,6 +156,18 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.reject("rentgen", e)
       }
     }.start()
+  }
+
+  @ReactMethod
+  fun captureLayout(options: ReadableMap, promise: Promise) {
+    val layers = options.hasKey("layers") && options.getBoolean("layers")
+    val reset = options.hasKey("reset") && options.getBoolean("reset")
+    val scale = if (options.hasKey("scale")) options.getDouble("scale").toFloat() else 1f
+    val tags = HashSet<Int>()
+    if (options.hasKey("tags")) options.getArray("tags")?.let { list -> for (i in 0 until list.size()) tags.add(list.getInt(i)) }
+    UiThreadUtil.runOnUiThread {
+      layout.capture(reactApplicationContext.currentActivity, tags, layers, reset, scale) { promise.resolve(it) }
+    }
   }
 
   @ReactMethod

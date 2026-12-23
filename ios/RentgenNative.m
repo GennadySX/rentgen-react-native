@@ -4,6 +4,7 @@
 #import "RGDeviceReport.h"
 #import "RGFrameMonitor.h"
 #import "RGHighlighter.h"
+#import "RGLayoutCapture.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGPushDelivery.h"
@@ -21,6 +22,7 @@
   RGSQLiteFiles *_sqlite;
   RGDeviceReport *_device;
   RGSpeedTest *_speed;
+  RGLayoutCapture *_layout;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -50,6 +52,7 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
     _sqlite = [RGSQLiteFiles new];
     _device = [RGDeviceReport new];
     _speed = [RGSpeedTest new];
+    _layout = [RGLayoutCapture new];
   }
   return self;
 }
@@ -155,6 +158,12 @@ RCT_EXPORT_METHOD(crashTake:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRe
     NSData *data = [NSJSONSerialization dataWithJSONObject:@[report] options:0 error:nil];
     resolve(data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"[]");
   });
+}
+
+RCT_EXPORT_METHOD(captureLayout:(NSDictionary *)options resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  [_layout captureWithOptions:options completion:^(NSDictionary *result) {
+    resolve(result);
+  }];
 }
 
 RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {

@@ -15,10 +15,11 @@ import { NetworkInspector } from './features/network/inspector';
 import { PerformanceMonitor } from './features/performance/monitor';
 import { Plugins } from './features/plugins';
 import { PushSimulator } from './features/push';
-import type { PushHandler, PushSample } from './features/push';
+import type { PushHandler, PushSample, PushTokenOptions } from './features/push';
 import { QueryTracker } from './features/query/tracker';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
+import { TopicTracker } from './features/topics';
 import { TestDriver } from './features/testing/driver';
 import { WebSocketInspector } from './features/websocket/inspector';
 import type { Plugin, PluginOptions, RentgenOptions, StorageAdapter, Store } from './types';
@@ -44,6 +45,7 @@ export class RentgenClient {
   private readonly analyticsTracker = new AnalyticsTracker(this.connection);
   private readonly nativeLogs = new NativeLogs(this.connection);
   private readonly pushes = new PushSimulator(this.connection);
+  private readonly topics = new TopicTracker(this.connection);
   private readonly testing = new TestDriver(this.connection);
 
   connect(options: RentgenOptions = {}): this {
@@ -143,6 +145,30 @@ export class RentgenClient {
     this.pushes.setSamples(list);
   }
 
+  setPushToken(token: string, options?: PushTokenOptions): void {
+    this.pushes.setPushToken(token, options);
+  }
+
+  subscribeToTopic(topic: string): Promise<void> {
+    return this.topics.change(true, topic);
+  }
+
+  unsubscribeFromTopic(topic: string): Promise<void> {
+    return this.topics.change(false, topic);
+  }
+
+  trackTopicSubscribe(topic: string, error?: unknown): void {
+    this.topics.record(true, topic, error);
+  }
+
+  trackTopicUnsubscribe(topic: string, error?: unknown): void {
+    this.topics.record(false, topic, error);
+  }
+
+  trackFirebaseMessaging(messaging: any): () => void {
+    return this.topics.trackFirebase(messaging);
+  }
+
   plugin(options: PluginOptions): Plugin {
     return this.plugins.create(options);
   }
@@ -156,6 +182,8 @@ export class RentgenClient {
     this.connection.sendRaw(JSON.stringify(hello(this.connection.options.name)));
     this.commands.send();
     this.pushes.sendSamples();
+    this.pushes.sendToken();
+    this.topics.send();
     this.plugins.sendAll();
     this.connection.flush();
     this.states.pushAll();
@@ -254,6 +282,9 @@ export class RentgenClient {
         break;
       case 'push':
         this.pushes.push(message.payload);
+        break;
+      case 'push.deliver':
+        this.pushes.deliver(message.payload);
         break;
       case 'deeplink':
         this.pushes.deeplink(String(message.url));

@@ -4,6 +4,8 @@
 #import "RGHighlighter.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
+#import "RGPushDelivery.h"
+#import "RGTopics.h"
 #import "RGViewCounter.h"
 #import <Security/Security.h>
 
@@ -108,6 +110,35 @@ RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromi
     if (entries) resolve(entries);
     else reject(@"rentgen", error.localizedDescription ?: @"Native logs are unavailable", error);
   });
+}
+
+RCT_EXPORT_METHOD(deliverPush:(NSString *)json resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+  id userInfo = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+  if (![userInfo isKindOfClass:[NSDictionary class]]) {
+    reject(@"rentgen", @"Push payload is not a JSON object", nil);
+    return;
+  }
+  RGDeliverPush(userInfo, ^(NSString *path, NSError *error) {
+    if (path) resolve(path);
+    else reject(@"rentgen", error.localizedDescription, error);
+  });
+}
+
+RCT_EXPORT_METHOD(loadTopics:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  resolve(RGLoadTopics());
+}
+
+RCT_EXPORT_METHOD(saveTopics:(NSArray<NSString *> *)topics) {
+  RGSaveTopics(topics);
+}
+
+RCT_EXPORT_METHOD(firebaseTopic:(BOOL)subscribe topic:(NSString *)topic resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  BOOL called = RGFirebaseTopic(subscribe, topic, ^(NSString *error) {
+    if (error) reject(@"rentgen", error, nil);
+    else resolve(@YES);
+  });
+  if (!called) resolve(@NO);
 }
 
 @end

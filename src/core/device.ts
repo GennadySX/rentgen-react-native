@@ -31,6 +31,11 @@ export function detectHost(): string {
   return 'localhost';
 }
 
+export function canCaptureLayout(): boolean {
+  const native = nativeModule();
+  return !!native && typeof native.captureLayout === 'function';
+}
+
 export function hello(appName: string | undefined): Message {
   const RN = reactNative();
   const platform = RN && RN.Platform ? RN.Platform : null;
@@ -44,5 +49,6 @@ export function hello(appName: string | undefined): Message {
     os: platform ? String(platform.Version) : '',
     device: constants.Model || constants.Brand || (platform && platform.OS === 'ios' ? (constants.interfaceIdiom === 'pad' ? 'iPad' : 'iPhone') : ''),
     rn: v ? v.major + '.' + v.minor + '.' + v.patch : '',
+    caps: canCaptureLayout() ? ['layout.capture'] : [],
   };
 }

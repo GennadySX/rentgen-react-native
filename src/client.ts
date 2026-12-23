@@ -2,6 +2,7 @@ import { Connection } from './core/connection';
 import { hello } from './core/device';
 import { CacheInspector } from './features/cache';
 import { AnalyticsTracker } from './features/analytics/tracker';
+import { CrashReports } from './features/crashes';
 import { Commands } from './features/commands';
 import { expoSQLiteAdapter, opSQLiteAdapter, realmAdapter, watermelonAdapter } from './features/database/adapters';
 import type { DatabaseAdapter } from './features/database/adapters';
@@ -43,6 +44,7 @@ export class RentgenClient {
   private readonly queries = new QueryTracker(this.connection);
   private readonly analyticsTracker = new AnalyticsTracker(this.connection);
   private readonly nativeLogs = new NativeLogs(this.connection);
+  private readonly crashes = new CrashReports(this.connection);
   private readonly pushes = new PushSimulator(this.connection);
   private readonly testing = new TestDriver(this.connection);
 
@@ -54,7 +56,10 @@ export class RentgenClient {
     const resolved = this.connection.options;
     if (resolved.console !== false) hookConsole(this.connection);
     if (resolved.network !== false) this.network.hook();
-    if (resolved.errors !== false) hookErrors(this.connection);
+    if (resolved.errors !== false) {
+      hookErrors(this.connection);
+      this.crashes.install();
+    }
     if (resolved.websocket !== false) this.websockets.hook();
     if (resolved.layout !== false) this.layout.attach();
     if (resolved.testing !== false) this.testing.attach();
@@ -153,6 +158,7 @@ export class RentgenClient {
     this.commands.send();
     this.plugins.sendAll();
     this.connection.flush();
+    if (this.connection.options.errors !== false) this.crashes.send();
     this.states.pushAll();
     this.storages.pushAll();
     this.databases.list();

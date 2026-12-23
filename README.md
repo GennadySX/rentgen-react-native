@@ -30,7 +30,7 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Layout**: component tree with props, flattened styles and frames; the selected component is highlighted on the device.
 - **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; tables and SQL queries from the debugger.
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
-- **Navigation and queries**: React Navigation stack with navigate and back; TanStack Query cache with invalidate, refetch, reset and remove.
+- **Navigation and queries**: React Navigation stack with navigate and back; caches of TanStack Query, RTK Query, Apollo Client, SWR, urql, Relay or your own layer, with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
 - **Analytics**: events sent to Firebase, Amplitude, Segment, Mixpanel or anything else, in one feed.
 - **Push and deep links**: send a test push payload to your handler or open a deep link.
@@ -102,6 +102,12 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackDatabase(name, adapter)` | Any database via `{ kind, tables, query }` |
 | `trackNavigation(navigationRef)` | React Navigation stack, navigate and back from the debugger |
 | `trackQueryClient(queryClient)` | TanStack Query cache, invalidate and refetch from the debugger |
+| `trackRTKQuery(store, api)` | RTK Query cache: queries, mutations, tags |
+| `trackApolloClient(client)` | Apollo Client 3 and 4: queries, mutations, normalized cache |
+| `trackSWR(SWRConfig.defaultValue)` | SWR keys, data and errors |
+| `trackUrql(client)` | urql queries, mutations and subscriptions |
+| `trackRelay(environment)` | Relay operations and store records |
+| `trackQueries(name, adapter)` | Any other cache through `{ list, subscribe, actions }` |
 | `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
@@ -135,6 +141,43 @@ rentgen.onPush((payload) => handleNotification(payload));
 ```
 
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
+
+### Query libraries
+
+Call these once, right after the client is created. Every library gets its own source in the Queries tab, and you can track several at the same time.
+
+```ts
+import { SWRConfig } from 'swr';
+
+rentgen.trackQueryClient(queryClient);
+rentgen.trackRTKQuery(store, api);
+rentgen.trackApolloClient(apolloClient);
+rentgen.trackSWR(SWRConfig.defaultValue);
+rentgen.trackUrql(urqlClient);
+rentgen.trackRelay(environment);
+```
+
+With a custom SWR `provider`, pass the result of `useSWRConfig()` from a component inside it. urql and Relay show operations started after the call.
+
+| Library | Actions |
+| --- | --- |
+| TanStack Query | invalidate, refetch, reset, remove, invalidate all |
+| RTK Query | refetch, remove, invalidate for queries with tags, invalidate all |
+| Apollo Client | refetch, remove a cache object, refetch all active queries |
+| SWR | refetch, reset, remove, revalidate all |
+| urql | refetch, refetch all active queries |
+| Relay | refetch, invalidate or remove a record, invalidate the store |
+
+Your own cache or repository layer:
+
+```ts
+const off = rentgen.trackQueries('Repository', {
+  list: () => cache.entries().map(([id, item]) => ({ id, data: item.value, updatedAt: item.savedAt, stale: item.expired })),
+  subscribe: (changed) => cache.onChange(changed),
+  actions: { refetch: (id) => cache.reload(id), remove: (id) => cache.delete(id) },
+  invalidateAll: () => cache.clear(),
+});
+```
 
 ### Network rules
 
@@ -215,7 +258,7 @@ src/                         TypeScript client
 │   ├── navigation/          React Navigation state
 │   ├── network/             XHR inspector, rules, mocks, breakpoints
 │   ├── performance/         FPS, JS lag, Hermes heap, React renders
-│   ├── query/               TanStack Query cache
+│   ├── query/               query caches: TanStack, RTK, Apollo, SWR, urql, Relay, custom
 │   ├── testing/             e2e driver: tap, type, exists, recording
 │   └── websocket/           WebSocket frames
 └── utils/                   serialization, diffs, globals, React internals

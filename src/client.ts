@@ -16,7 +16,14 @@ import { PerformanceMonitor } from './features/performance/monitor';
 import { Plugins } from './features/plugins';
 import { PushSimulator } from './features/push';
 import type { PushHandler } from './features/push';
+import { apolloAdapter } from './features/query/adapters/apollo';
+import { relayAdapter } from './features/query/adapters/relay';
+import { rtkQueryAdapter } from './features/query/adapters/rtk';
+import { swrAdapter } from './features/query/adapters/swr';
+import { tanstackAdapter } from './features/query/adapters/tanstack';
+import { urqlAdapter } from './features/query/adapters/urql';
 import { QueryTracker } from './features/query/tracker';
+import type { QueryAdapter } from './features/query/types';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
 import { TestDriver } from './features/testing/driver';
@@ -123,8 +130,33 @@ export class RentgenClient {
     return this.navigation.track(navigationRef);
   }
 
-  trackQueryClient(queryClient: any): () => void {
-    return this.queries.track(queryClient);
+  trackQueryClient(queryClient: any, name = 'TanStack Query'): () => void {
+    return this.queries.track(name, tanstackAdapter(queryClient));
+  }
+
+  trackRTKQuery(store: Store & { dispatch: (action: any) => any }, api: any, name?: string): () => void {
+    const fallback = api.reducerPath === 'api' ? 'RTK Query' : 'RTK Query (' + api.reducerPath + ')';
+    return this.queries.track(name || fallback, rtkQueryAdapter(store, api));
+  }
+
+  trackApolloClient(client: any, name = 'Apollo Client'): () => void {
+    return this.queries.track(name, apolloAdapter(client));
+  }
+
+  trackSWR(config: { cache: any; mutate: any }, name = 'SWR'): () => void {
+    return this.queries.track(name, swrAdapter(config));
+  }
+
+  trackUrql(client: any, name = 'urql'): () => void {
+    return this.queries.track(name, urqlAdapter(client));
+  }
+
+  trackRelay(environment: any, name = 'Relay'): () => void {
+    return this.queries.track(name, relayAdapter(environment));
+  }
+
+  trackQueries(name: string, adapter: QueryAdapter): () => void {
+    return this.queries.track(name, adapter);
   }
 
   analytics(provider: string, name: string, params?: unknown): void {
@@ -239,7 +271,7 @@ export class RentgenClient {
         this.queries.push();
         break;
       case 'query.action':
-        this.queries.act(String(message.action), text(message.hash));
+        this.queries.act(String(message.action), text(message.hash), text(message.source));
         break;
       case 'nlog.start':
         this.nativeLogs.start();

@@ -11,6 +11,8 @@ export type RentgenOptions = {
   websocket?: boolean;
   layout?: boolean;
   testing?: boolean;
+  nativeStorage?: boolean;
+  nativeDatabases?: boolean;
 };
 
 export type ResolvedOptions = Required<Pick<RentgenOptions, 'port' | 'maxBodySize'>> & RentgenOptions;

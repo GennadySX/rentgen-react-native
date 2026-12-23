@@ -6,6 +6,7 @@
 #import "RGProcessStats.h"
 #import "RGPushDelivery.h"
 #import "RGTopics.h"
+#import "RGStores.h"
 #import "RGViewCounter.h"
 #import <Security/Security.h>
 
@@ -13,6 +14,8 @@
   RGFrameMonitor *_frames;
   RGCacheInspector *_cache;
   RGHighlighter *_highlighter;
+  RGStores *_stores;
+  RGSQLiteFiles *_sqlite;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -33,6 +36,8 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
     _frames = [RGFrameMonitor new];
     _cache = [RGCacheInspector new];
     _highlighter = [RGHighlighter new];
+    _stores = [RGStores new];
+    _sqlite = [RGSQLiteFiles new];
   }
   return self;
 }
@@ -139,6 +144,46 @@ RCT_EXPORT_METHOD(firebaseTopic:(BOOL)subscribe topic:(NSString *)topic resolve:
     else resolve(@YES);
   });
   if (!called) resolve(@NO);
+}
+
+RCT_EXPORT_METHOD(storeList:(NSArray *)suites resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  resolve([_stores listWithSuites:suites ?: @[]]);
+}
+
+RCT_EXPORT_METHOD(storeRead:(NSString *)storeId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  NSError *error = nil;
+  NSDictionary *out = [_stores read:storeId error:&error];
+  if (out) resolve(out);
+  else reject(@"rentgen", error.localizedDescription, error);
+}
+
+RCT_EXPORT_METHOD(storeSet:(NSString *)storeId key:(NSString *)key value:(NSString *)value resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  NSError *error = nil;
+  if ([_stores set:storeId key:key value:value error:&error]) resolve(@YES);
+  else reject(@"rentgen", error.localizedDescription, error);
+}
+
+RCT_EXPORT_METHOD(storeRemove:(NSString *)storeId key:(NSString *)key resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  NSError *error = nil;
+  if ([_stores remove:storeId key:key error:&error]) resolve(@YES);
+  else reject(@"rentgen", error.localizedDescription, error);
+}
+
+RCT_EXPORT_METHOD(dbFiles:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGSQLiteFiles *sqlite = _sqlite;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    resolve([sqlite list]);
+  });
+}
+
+RCT_EXPORT_METHOD(dbQuery:(NSString *)path sql:(NSString *)sql limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGSQLiteFiles *sqlite = _sqlite;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSError *error = nil;
+    NSDictionary *out = [sqlite query:path sql:sql limit:(NSUInteger)MAX(1, limit) error:&error];
+    if (out) resolve(out);
+    else reject(@"rentgen", error.localizedDescription, error);
+  });
 }
 
 @end

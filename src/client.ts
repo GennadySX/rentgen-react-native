@@ -10,6 +10,7 @@ import { hookConsole, logMessage } from './features/console';
 import { hookErrors } from './features/errors';
 import { LayoutInspector } from './features/layout/inspector';
 import { NativeLogs } from './features/nativeLogs';
+import { NativeStores } from './features/nativeStores';
 import { NavigationTracker } from './features/navigation/tracker';
 import { NetworkInspector } from './features/network/inspector';
 import { PerformanceMonitor } from './features/performance/monitor';
@@ -47,6 +48,7 @@ export class RentgenClient {
   private readonly pushes = new PushSimulator(this.connection);
   private readonly topics = new TopicTracker(this.connection);
   private readonly testing = new TestDriver(this.connection);
+  private readonly natives = new NativeStores();
 
   connect(options: RentgenOptions = {}): this {
     const dev = typeof __DEV__ !== 'undefined' && !!__DEV__;
@@ -60,6 +62,7 @@ export class RentgenClient {
     if (resolved.websocket !== false) this.websockets.hook();
     if (resolved.layout !== false) this.layout.attach();
     if (resolved.testing !== false) this.testing.attach();
+    if (resolved.nativeDatabases !== false) this.databases.setDiscovery(() => this.natives.databases());
     this.commands.registerBuiltins();
     this.connection.start({
       onOpen: () => this.onOpen(),
@@ -98,6 +101,23 @@ export class RentgenClient {
     if (typeof mmkv.addOnValueChangedListener === 'function') {
       mmkv.addOnValueChangedListener(() => this.storages.schedule(name));
     }
+  }
+
+  trackUserDefaults(suite: string, name?: string): void {
+    this.natives.addSuite(suite, name);
+    this.syncNativeStorage();
+  }
+
+  private syncNativeStorage(): Promise<void> {
+    if (this.connection.options.nativeStorage === false || !this.natives.available) return Promise.resolve();
+    return this.natives
+      .stores()
+      .then((list) => {
+        for (const [name, adapter] of list) {
+          if (!this.storages.has(name)) this.storages.track(name, adapter);
+        }
+      })
+      .catch(() => {});
   }
 
   trackStorage(name: string, adapter: StorageAdapter): void {
@@ -188,6 +208,7 @@ export class RentgenClient {
     this.connection.flush();
     this.states.pushAll();
     this.storages.pushAll();
+    this.syncNativeStorage();
     this.databases.list();
     this.navigation.push();
     this.queries.push();
@@ -230,7 +251,7 @@ export class RentgenClient {
         this.performance.stop();
         break;
       case 'storage.refresh':
-        this.storages.pushAll();
+        this.syncNativeStorage().then(() => this.storages.pushAll());
         break;
       case 'storage.set':
         this.storages.set(String(message.name), String(message.key), String(message.value));

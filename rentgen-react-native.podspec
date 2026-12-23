@@ -14,6 +14,7 @@ Pod::Spec.new do |s|
   s.source_files = "ios/**/*.{h,m,mm}"
   s.frameworks   = "UserNotifications"
   s.weak_frameworks = "OSLog"
+  s.libraries = "sqlite3"
 
   if respond_to?(:install_modules_dependencies, true)
     install_modules_dependencies(s)

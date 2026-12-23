@@ -48,6 +48,10 @@ export class StorageTracker {
     this.connection = connection;
   }
 
+  has(name: string): boolean {
+    return this.adapters.has(name);
+  }
+
   track(name: string, adapter: StorageAdapter): void {
     this.adapters.set(name, adapter);
     this.push(name);

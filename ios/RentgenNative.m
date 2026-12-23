@@ -1,12 +1,14 @@
 #import "RentgenNative.h"
 #import "RGCacheInspector.h"
 #import "RGCrash.h"
+#import "RGDeviceReport.h"
 #import "RGFrameMonitor.h"
 #import "RGHighlighter.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGPushDelivery.h"
 #import "RGTopics.h"
+#import "RGSpeedTest.h"
 #import "RGStores.h"
 #import "RGViewCounter.h"
 #import <Security/Security.h>
@@ -17,6 +19,8 @@
   RGHighlighter *_highlighter;
   RGStores *_stores;
   RGSQLiteFiles *_sqlite;
+  RGDeviceReport *_device;
+  RGSpeedTest *_speed;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -44,6 +48,8 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
     _highlighter = [RGHighlighter new];
     _stores = [RGStores new];
     _sqlite = [RGSQLiteFiles new];
+    _device = [RGDeviceReport new];
+    _speed = [RGSpeedTest new];
   }
   return self;
 }
@@ -55,8 +61,10 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
 - (void)invalidate {
   [_frames stop];
   RGHighlighter *highlighter = _highlighter;
+  RGDeviceReport *device = _device;
   dispatch_async(dispatch_get_main_queue(), ^{
     [highlighter hide];
+    [device stop];
   });
 }
 
@@ -83,6 +91,25 @@ RCT_EXPORT_METHOD(sample:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejec
   out[@"views"] = @(count.views);
   out[@"layers"] = @(count.layers);
   resolve(out);
+}
+
+RCT_EXPORT_METHOD(deviceStart) {
+  [_device start];
+}
+
+RCT_EXPORT_METHOD(deviceStop) {
+  [_device stop];
+}
+
+RCT_EXPORT_METHOD(deviceInfo:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  resolve([_device read]);
+}
+
+RCT_EXPORT_METHOD(speedMeasure:(NSString *)step resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  [_speed measure:step done:^(NSNumber *value, NSString *error) {
+    if (value) resolve(value);
+    else reject(@"rentgen", error, nil);
+  }];
 }
 
 RCT_EXPORT_METHOD(cacheList:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {

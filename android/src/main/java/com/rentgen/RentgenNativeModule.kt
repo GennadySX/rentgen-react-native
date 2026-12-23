@@ -11,6 +11,9 @@ import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
 import com.rentgen.cache.CacheInspector
 import com.rentgen.crash.CrashReporter
+import com.rentgen.device.DeviceReport
+import com.rentgen.device.Emulator
+import com.rentgen.device.SpeedTest
 import com.rentgen.inspect.Highlighter
 import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
@@ -78,6 +81,26 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.reject("rentgen", e)
       }
     }
+  }
+
+  @ReactMethod
+  fun deviceInfo(promise: Promise) {
+    try {
+      promise.resolve(Arguments.makeNativeMap(DeviceReport.read(reactApplicationContext, Emulator.detected)))
+    } catch (e: Exception) {
+      promise.reject("rentgen", e)
+    }
+  }
+
+  @ReactMethod
+  fun speedMeasure(step: String, promise: Promise) {
+    Thread {
+      try {
+        promise.resolve(SpeedTest.measure(step))
+      } catch (e: Exception) {
+        promise.reject("rentgen", e.message ?: e.toString())
+      }
+    }.start()
   }
 
   @ReactMethod

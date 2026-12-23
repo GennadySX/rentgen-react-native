@@ -3,6 +3,7 @@
 #import "RGCrash.h"
 #import "RGFrameMonitor.h"
 #import "RGHighlighter.h"
+#import "RGLocation.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGPushDelivery.h"
@@ -128,6 +129,20 @@ RCT_EXPORT_METHOD(crashTake:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRe
     NSData *data = [NSJSONSerialization dataWithJSONObject:@[report] options:0 error:nil];
     resolve(data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"[]");
   });
+}
+
+RCT_EXPORT_METHOD(locationInstall) {
+  RGLocationInstall();
+}
+
+RCT_EXPORT_METHOD(locationSet:(NSDictionary *)fix resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  resolve(RGLocationSet([fix[@"lat"] doubleValue], [fix[@"lon"] doubleValue], [fix[@"alt"] doubleValue],
+                        [fix[@"acc"] doubleValue], [fix[@"speed"] doubleValue], [fix[@"course"] doubleValue]));
+}
+
+RCT_EXPORT_METHOD(locationClear:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  RGLocationClear();
+  resolve(nil);
 }
 
 RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {

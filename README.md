@@ -25,10 +25,10 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Rules**: mock responses, breakpoints on request and response with editing, delays and simulated failures.
 - **Logs and errors**: console and system logs, uncaught errors and crashes with stacks.
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
-- **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, UserDefaults, SharedPreferences, editable.
+- **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, editable; with the native module, also UserDefaults (and App Group suites), SharedPreferences and DataStore (read only), found without any setup.
 - **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
 - **Layout**: component tree with props, flattened styles and frames; the selected component is highlighted on the device.
-- **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; tables and SQL queries from the debugger.
+- **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; with the native module, every SQLite file of the app (Core Data, Room, raw SQLite) is listed on its own. Tables and SQL queries from the debugger.
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
 - **Navigation and queries**: React Navigation stack with navigate and back; TanStack Query cache with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
@@ -61,7 +61,7 @@ yarn add rentgen-react-native
 
 ### Native module
 
-The client ships a small native module for the Performance tab: CPU, memory, UI frames, slow frames, view and layer counts, threads. It is linked automatically (autolinking); rebuild the app after installing:
+The client ships a small native module for the Performance tab (CPU, memory, UI frames, slow frames, view and layer counts, threads) and for native storage and database files. It is linked automatically (autolinking); rebuild the app after installing:
 
 ```bash
 cd ios && pod install && cd ..
@@ -94,6 +94,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackAsyncStorage(AsyncStorage)` | Shows AsyncStorage, editable |
 | `trackMMKV(storage, name?)` | Shows an MMKV instance, editable |
 | `trackStorage(name, adapter)` | Custom storage via `all`, `set`, `remove` |
+| `trackUserDefaults(suite, name?)` | Adds a UserDefaults suite, such as an App Group (iOS) |
 | `command(name, title, run, { arg })` | Registers a command for the Commands tab |
 | `log(...args)` | Writes to RentGen logs without touching the console |
 | `trackSQLite(name, db)` | expo-sqlite or op-sqlite database: tables and SQL |
@@ -106,7 +107,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
 
-`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
+`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `nativeStorage`, `nativeDatabases`, `ignoreUrls`, `maxBodySize`, `force`. Native storage and SQLite files show up on their own; set `nativeStorage: false` or `nativeDatabases: false` to hide them.
 
 After the first snapshot, Redux and Zustand state is sent only as changes, so a large tree does not slow the app down.
 
@@ -209,6 +210,7 @@ src/                         TypeScript client
 │   ├── push.ts              test pushes and deep links
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
+│   ├── nativeStores.ts      UserDefaults, SharedPreferences, DataStore, SQLite files
 │   ├── analytics/           analytics feed and wrappers
 │   ├── database/            database adapters and SQL runner
 │   ├── layout/              component tree, frames, highlight

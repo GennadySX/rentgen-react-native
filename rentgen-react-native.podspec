@@ -13,6 +13,7 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/gennadysx/rentgen-react-native.git", :tag => "v#{s.version}" }
   s.source_files = "ios/**/*.{h,m,mm}"
   s.weak_frameworks = "OSLog"
+  s.libraries = "sqlite3"
 
   if respond_to?(:install_modules_dependencies, true)
     install_modules_dependencies(s)

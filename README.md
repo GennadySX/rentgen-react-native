@@ -105,6 +105,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
 | `analytics(provider, name, params)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
+| `pushSamples(list)` | Push payloads of your app, offered in the debugger's Samples menu |
 
 `connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
 
@@ -132,7 +133,13 @@ rentgen.trackSQLite('app.db', db);
 rentgen.wrapAnalytics('Firebase', analytics());
 rentgen.wrapAnalytics('Amplitude', amplitude);
 rentgen.onPush((payload) => handleNotification(payload));
+rentgen.pushSamples([
+  { name: 'Open notifications', payload: { title: 'Hi', body: 'You have news', data: { to_screen: 'notifications' } } },
+  { name: 'Open a car', payload: { title: 'New price', body: 'Tap to open', data: { action: 'open_car', car_id: '42' } } },
+]);
 ```
+
+In RentGen the Push tab can also send a system push: a real notification with a banner through the iOS Simulator (`xcrun simctl push`) or an Android emulator (an FCM message over `adb`, which needs `adb root`), so it goes through your app's own notification code.
 
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
 

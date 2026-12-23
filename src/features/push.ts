@@ -4,9 +4,12 @@ import { formatArg } from '../utils/serialize';
 
 export type PushHandler = (payload: any) => unknown;
 
+export type PushSample = { name: string; payload: unknown };
+
 export class PushSimulator {
   private readonly connection: Connection;
   private readonly handlers = new Set<PushHandler>();
+  private samples: PushSample[] = [];
 
   constructor(connection: Connection) {
     this.connection = connection;
@@ -17,6 +20,20 @@ export class PushSimulator {
     return () => {
       this.handlers.delete(handler);
     };
+  }
+
+  setSamples(list: PushSample[]): void {
+    this.samples = (Array.isArray(list) ? list : []).filter((item) => item && item.payload !== undefined);
+    this.sendSamples();
+  }
+
+  sendSamples(): void {
+    if (!this.samples.length) return;
+    const list = this.samples.map((item) => ({
+      name: String(item.name || ''),
+      payload: typeof item.payload === 'string' ? item.payload : safeJSON(item.payload),
+    }));
+    this.connection.emit({ t: 'push.samples', list });
   }
 
   async push(payload: unknown): Promise<void> {
@@ -49,5 +66,13 @@ export class PushSimulator {
     } catch (e) {
       this.connection.result('deeplink', false, formatArg(e));
     }
+  }
+}
+
+function safeJSON(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch (e) {
+    return String(value);
   }
 }

@@ -562,9 +562,11 @@ static NSString *rg_best_note(NSArray<NSArray<NSString *> *> *notes, NSDictionar
     if ([image hasPrefix:@"libswift"]) rank = 4;
     else if ([image hasPrefix:@"libc++abi"]) rank = 3;
     else if ([image hasPrefix:@"libsystem_c"] || [image hasPrefix:@"dyld"]) rank = 1;
+    NSString *text = [rg_unescape(note[1]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!text.length || [text hasPrefix:@"CoreSimulator"]) continue;
     if (rank > bestRank) {
       bestRank = rank;
-      best = [rg_unescape(note[1]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+      best = text;
     }
   }
   return best.length ? best : nil;

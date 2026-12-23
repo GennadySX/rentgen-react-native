@@ -4,6 +4,7 @@ import { toStrings } from '../../utils/serialize';
 import { bodyToString, clipText } from './body';
 import type { Breakpoints } from './breakpoints';
 import type { Rule } from './rules';
+import { byteSize, isLost, transferMs } from './throttle';
 import { failXHR, fulfilXHR, parseHeaders, readResponse } from './xhr';
 import type { WireRequest, WireResponse } from './xhr';
 
@@ -109,8 +110,13 @@ export async function runManaged(
         connection.emit({ t: 'net.update', id, method: request.method, url: request.url, headers: request.headers, body: request.body });
       }
     }
-    if (rule.delayMs && rule.delayMs > 0) await sleep(rule.delayMs);
+    const wait = (rule.delayMs || 0) + transferMs(byteSize(sendBody, request.body), rule.upKbps);
+    if (wait > 0) await sleep(wait);
     if (state.aborted) return;
+    if (isLost(rule)) {
+      failWith('Network request failed', 'error');
+      return;
+    }
     if (rule.action === 'fail') {
       failWith(rule.error || 'Network request failed', 'error');
       return;
@@ -133,6 +139,9 @@ export async function runManaged(
       response = result.response;
       raw = result.raw;
     }
+    const receive = transferMs(byteSize(raw, response.body), rule.downKbps);
+    if (receive > 0) await sleep(receive);
+    if (state.aborted) return;
     if (rule.action === 'breakpoint' && rule.onResponse) {
       const answer = await breakpoints.pause(id, 'response', { request, response });
       if (state.aborted) return;

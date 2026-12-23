@@ -164,6 +164,26 @@ test('a request breakpoint can rewrite the request', async () => {
   await rules([]);
 });
 
+test('conditions slow requests down and lose them', async () => {
+  route('GET', 'https://api.test/slow', 200, 'x'.repeat(40));
+  route('POST', 'https://api.test/upload', 200, 'ok');
+  await rules([
+    { id: 'down', enabled: true, url: '/slow', action: 'delay', downKbps: 1 },
+    { id: 'up', enabled: true, url: '/upload', action: 'delay', upKbps: 8 },
+    { id: 'lost', enabled: true, url: '/lost', action: 'delay', loss: 100 },
+  ]);
+  let started = Date.now();
+  assert.equal((await request('GET', 'https://api.test/slow')).status, 200);
+  assert.ok(Date.now() - started >= 310);
+  started = Date.now();
+  await request('POST', 'https://api.test/upload', 'x'.repeat(300));
+  assert.ok(Date.now() - started >= 290);
+  const calls = backend.calls.length;
+  assert.equal((await request('GET', 'https://api.test/lost')).status, 0);
+  assert.equal(backend.calls.length, calls);
+  await rules([]);
+});
+
 test('a response breakpoint can rewrite the response', async () => {
   route('GET', 'https://api.test/profile', 200, '{"name":"Real"}');
   await rules([{ id: 'bp2', enabled: true, url: '/profile', action: 'breakpoint', onRequest: false, onResponse: true }]);

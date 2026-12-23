@@ -260,6 +260,7 @@ export class RentgenClient {
     this.network.breakpoints.releaseAll();
     this.performance.stop();
     this.nativeLogs.stop();
+    this.layout.reset();
     this.testing.record(false);
   }
 
@@ -312,6 +313,9 @@ export class RentgenClient {
         break;
       case 'layout.refresh':
         this.layout.refresh();
+        break;
+      case 'layout.capture':
+        this.layout.capture(message);
         break;
       case 'layout.highlight':
         this.layout.highlight(message.id ? String(message.id) : null);

@@ -4,6 +4,7 @@
 #import "RGFrameMonitor.h"
 #import "RGHighlighter.h"
 #import "RGLocation.h"
+#import "RGLayoutCapture.h"
 #import "RGNativeLogs.h"
 #import "RGProcessStats.h"
 #import "RGPushDelivery.h"
@@ -18,6 +19,7 @@
   RGHighlighter *_highlighter;
   RGStores *_stores;
   RGSQLiteFiles *_sqlite;
+  RGLayoutCapture *_layout;
 }
 
 RCT_EXPORT_MODULE(RentgenNative)
@@ -45,6 +47,7 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomBytes:(double)count) {
     _highlighter = [RGHighlighter new];
     _stores = [RGStores new];
     _sqlite = [RGSQLiteFiles new];
+    _layout = [RGLayoutCapture new];
   }
   return self;
 }
@@ -143,6 +146,12 @@ RCT_EXPORT_METHOD(locationSet:(NSDictionary *)fix resolve:(RCTPromiseResolveBloc
 RCT_EXPORT_METHOD(locationClear:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
   RGLocationClear();
   resolve(nil);
+}
+
+RCT_EXPORT_METHOD(captureLayout:(NSDictionary *)options resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
+  [_layout captureWithOptions:options completion:^(NSDictionary *result) {
+    resolve(result);
+  }];
 }
 
 RCT_EXPORT_METHOD(nativeLogs:(double)since limit:(double)limit resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {

@@ -27,8 +27,8 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
 - **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, editable; with the native module, also UserDefaults (and App Group suites), SharedPreferences and DataStore (read only), found without any setup.
 - **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
-- **Layout**: component tree with props, flattened styles and frames; the selected component is highlighted on the device.
 - **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; with the native module, every SQLite file of the app (Core Data, Room, raw SQLite) is listed on its own. Tables and SQL queries from the debugger.
+- **Layout**: component tree with props, flattened styles and frames, the live contents of the screen and a 3D view of its layers.
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
 - **Navigation and queries**: React Navigation stack with navigate and back; caches of TanStack Query, RTK Query, Apollo Client, SWR, urql, Relay or your own layer, with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
@@ -158,7 +158,7 @@ In RentGen the Push tab can also send a system push: a real notification with a 
 
 `wrapAnalytics` knows the methods of Firebase Analytics, Crashlytics, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust, Facebook App Events, CleverTap and Braze. The provider is chosen by the name you pass. Any other SDK works through common names such as `logEvent`, `track` or `reportEvent`, and a third argument maps its own methods: `wrapAnalytics('MyTracker', tracker, { send: 'event' })`. Sentry console and network breadcrumbs are skipped, because Logs and Network already show them.
 
-The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
+The layout inspector needs no setup: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
 
 ### Query libraries
 
@@ -305,7 +305,7 @@ src/                         TypeScript client
 │   ├── nativeStores.ts      UserDefaults, SharedPreferences, DataStore, SQLite files
 │   ├── analytics/           analytics feed and wrappers
 │   ├── database/            database adapters and SQL runner
-│   ├── layout/              component tree, frames, highlight
+│   ├── layout/              component tree, frames, live pictures, highlight
 │   ├── navigation/          React Navigation state
 │   ├── network/             XHR inspector, rules, mocks, breakpoints
 │   ├── performance/         FPS, JS lag, Hermes heap, React renders

@@ -15,6 +15,7 @@ import com.rentgen.crash.CrashReporter
 import com.rentgen.inspect.Highlighter
 import com.rentgen.location.LocationFix
 import com.rentgen.location.MockLocation
+import com.rentgen.inspect.LayoutCapture
 import com.rentgen.logs.NativeLogs
 import com.rentgen.metrics.DisplayInfo
 import com.rentgen.metrics.FrameMonitor
@@ -35,6 +36,7 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val sqlite = SQLiteFiles(context)
   private val location by lazy { MockLocation(context.applicationContext) }
   private val crashes = CrashReporter(context.applicationContext, "rentgen-rn")
+  private val layout = LayoutCapture()
 
   override fun getName(): String = NAME
 
@@ -134,6 +136,18 @@ class RentgenNativeModule(context: ReactApplicationContext) : ReactContextBaseJa
         promise.reject("rentgen", e)
       }
     }.start()
+  }
+
+  @ReactMethod
+  fun captureLayout(options: ReadableMap, promise: Promise) {
+    val layers = options.hasKey("layers") && options.getBoolean("layers")
+    val reset = options.hasKey("reset") && options.getBoolean("reset")
+    val scale = if (options.hasKey("scale")) options.getDouble("scale").toFloat() else 1f
+    val tags = HashSet<Int>()
+    if (options.hasKey("tags")) options.getArray("tags")?.let { list -> for (i in 0 until list.size()) tags.add(list.getInt(i)) }
+    UiThreadUtil.runOnUiThread {
+      layout.capture(reactApplicationContext.currentActivity, tags, layers, reset, scale) { promise.resolve(it) }
+    }
   }
 
   @ReactMethod

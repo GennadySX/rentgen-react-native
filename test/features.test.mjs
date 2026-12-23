@@ -8,12 +8,18 @@ const opened = [];
 const logs = [{ ts: 1000, level: 'info', tag: 'Rentgen', msg: 'boot' }];
 let crashInstalls = 0;
 let crashes = [{ t: 'error', kind: 'crash', name: 'SIGSEGV', msg: 'boom', stack: '', previous: true, crash: { type: 'signal', threads: [] } }];
+const captures = [];
+let captured = {};
 const RN = {
   NativeModules: {
     RentgenNative: {
       highlight: (x, y, w, h) => highlights.push([x, y, w, h]),
       crashInstall: () => { crashInstalls += 1; },
       crashTake: async () => { const out = JSON.stringify(crashes); crashes = []; return out; },
+      captureLayout: async (options) => {
+        captures.push(options);
+        return captured;
+      },
       nativeLogs: async (since) => logs.filter((l) => l.ts >= since),
     },
   },
@@ -78,6 +84,53 @@ test('layout tree has components, props, flattened styles and frames', async () 
   dbg.send({ t: 'layout.highlight', id: null });
   await tick();
   assert.deepEqual(highlights.at(-1), [0, 0, 0, 0]);
+});
+
+test('layout capture maps native views to components and resends the tree only when it changes', async () => {
+  const root = (color) => {
+    const title = { ...host('RCTText', [0, 0, 0, 0], { style: { color } }), stateNode: { canonical: { nativeTag: 12 } } };
+    const flat = host('RCTView', [5, 6, 7, 8]);
+    title.sibling = flat;
+    const box = { ...host('RCTView', [0, 0, 0, 0], {}, title), stateNode: { _nativeTag: 10 } };
+    return { current: { tag: 3, child: box } };
+  };
+  const fiber = root('red');
+  const commit = () => globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot(1, fiber);
+  commit();
+  captured = {
+    screen: { width: 390, height: 844, scale: 3 },
+    rect: [0, 0, 390, 844],
+    image: 'aa',
+    nodes: [[10, 0, 0, 390, 844, 'bb'], [12, 10, 20, 100, 30, 'cc'], [99, 1, 1, 1, 1]],
+    images: { aa: 'QQ==', bb: 'Qg==', cc: 'Qw==' },
+    dir: '',
+  };
+  const from = dbg.mark();
+  dbg.send({ t: 'layout.capture', id: 1, layers: true, reset: true, scale: 2 });
+  const tree = await dbg.next((m) => m.t === 'layout', from);
+  const frame = await dbg.next((m) => m.t === 'layout.frame' && m.id === 1, from);
+  assert.ok(captures.at(-1).tags.includes(10) && captures.at(-1).tags.includes(12));
+  assert.equal(captures.at(-1).layers, true);
+  assert.equal(captures.at(-1).scale, 2);
+  const find = (node, test) => (test(node) ? node : node.children.reduce((found, child) => found || find(child, test), null));
+  const title = find(tree.root, (n) => n.style && n.style.color === 'red' && n.frame && n.frame[0] === 10);
+  assert.deepEqual(title.frame, [10, 20, 100, 30]);
+  assert.equal(frame.image, 'aa');
+  assert.equal(frame.layers[title.id], 'cc');
+  assert.equal(frame.order.length, 2);
+  assert.ok(Object.values(frame.frames).some((f) => f[0] === 5 && f[3] === 8));
+
+  const again = dbg.mark();
+  commit();
+  await tick(60);
+  dbg.send({ t: 'layout.capture', id: 2 });
+  await dbg.next((m) => m.t === 'layout.frame' && m.id === 2, again);
+  assert.equal(dbg.inbox.slice(again).some((m) => m.t === 'layout'), false);
+
+  captured = { error: 'no activity' };
+  dbg.send({ t: 'layout.capture', id: 3 });
+  const failed = await dbg.next((m) => m.t === 'layout.frame' && m.id === 3, again);
+  assert.equal(failed.error, 'no activity');
 });
 
 test('databases list tables and run queries', async () => {

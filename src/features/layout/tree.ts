@@ -124,3 +124,17 @@ export function findNode(node: LayoutNode, id: string): LayoutNode | null {
   }
   return null;
 }
+
+export function hostTag(stateNode: any): number {
+  if (!stateNode) return 0;
+  const canonical = stateNode.canonical;
+  const tag = canonical
+    ? canonical.nativeTag || canonical._nativeTag || canonical.__nativeTag || (canonical.publicInstance && canonical.publicInstance.__nativeTag)
+    : stateNode._nativeTag || stateNode.__nativeTag;
+  return typeof tag === 'number' ? tag : 0;
+}
+
+export function clearFrames(node: LayoutNode): void {
+  delete node.frame;
+  node.children.forEach(clearFrames);
+}

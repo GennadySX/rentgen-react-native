@@ -8,6 +8,7 @@ import { Commands } from './features/commands';
 import { expoSQLiteAdapter, opSQLiteAdapter, realmAdapter, watermelonAdapter } from './features/database/adapters';
 import type { DatabaseAdapter } from './features/database/adapters';
 import { DatabaseInspector } from './features/database/inspector';
+import { DeviceMonitor } from './features/device';
 import { hookConsole, logMessage } from './features/console';
 import { hookErrors } from './features/errors';
 import { LayoutInspector } from './features/layout/inspector';
@@ -46,6 +47,7 @@ export class RentgenClient {
   private readonly plugins = new Plugins(this.connection);
   private readonly performance = new PerformanceMonitor(this.connection);
   private readonly network = new NetworkInspector(this.connection);
+  private readonly device = new DeviceMonitor(this.connection);
   private readonly cache = new CacheInspector(this.connection);
   private readonly layout = new LayoutInspector(this.connection);
   private readonly databases = new DatabaseInspector(this.connection);
@@ -259,6 +261,7 @@ export class RentgenClient {
   private onClose(): void {
     this.network.breakpoints.releaseAll();
     this.performance.stop();
+    this.device.stop();
     this.nativeLogs.stop();
     this.layout.reset();
     this.testing.record(false);
@@ -292,6 +295,15 @@ export class RentgenClient {
         break;
       case 'perf.stop':
         this.performance.stop();
+        break;
+      case 'device.start':
+        this.device.start();
+        break;
+      case 'device.stop':
+        this.device.stop();
+        break;
+      case 'device.speed':
+        this.device.speed();
         break;
       case 'storage.refresh':
         this.syncNativeStorage().then(() => this.storages.pushAll());

@@ -25,14 +25,14 @@ RentGen is a desktop debugger for mobile apps in the spirit of Flipper and Proxy
 - **Rules**: mock responses, breakpoints on request and response with editing, delays and simulated failures.
 - **Logs and errors**: console and system logs, uncaught errors and crashes with stacks.
 - **Performance**: FPS, slow frames, CPU, memory, threads, view and layer counts, React renders.
-- **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, UserDefaults, SharedPreferences, editable.
+- **State and storage**: Redux, Zustand or any value, action feed with diffs and dispatch; AsyncStorage, MMKV, editable; with the native module, also UserDefaults (and App Group suites), SharedPreferences and DataStore (read only), found without any setup.
 - **Cache**: cached images and files on the device with sizes by type and source, image preview, delete (React Native).
 - **Layout**: component tree with props, flattened styles and frames; the selected component is highlighted on the device.
-- **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; tables and SQL queries from the debugger.
+- **Databases**: SQLite (expo-sqlite, op-sqlite), WatermelonDB, Realm or your own adapter; with the native module, every SQLite file of the app (Core Data, Room, raw SQLite) is listed on its own. Tables and SQL queries from the debugger.
 - **WebSocket and GraphQL**: frames in both directions; GraphQL operations parsed out of network requests.
 - **Navigation and queries**: React Navigation stack with navigate and back; caches of TanStack Query, RTK Query, Apollo Client, SWR, urql, Relay or your own layer, with invalidate, refetch, reset and remove.
 - **Native logs**: OSLog on iOS 15+ and logcat on Android, from inside the app.
-- **Analytics**: events sent to Firebase, Amplitude, Segment, Mixpanel or anything else, in one feed.
+- **Analytics**: events sent to Firebase, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust and others, in one feed.
 - **Push and deep links**: send a test push payload to your handler or open a deep link.
 - **Commands and plugins**: run code in the app from the debugger, or add your own tab without touching the desktop app.
 
@@ -61,7 +61,7 @@ yarn add rentgen-react-native
 
 ### Native module
 
-The client ships a small native module for the Performance tab: CPU, memory, UI frames, slow frames, view and layer counts, threads. It is linked automatically (autolinking); rebuild the app after installing:
+The client ships a small native module for the Performance tab (CPU, memory, UI frames, slow frames, view and layer counts, threads) and for native storage and database files. It is linked automatically (autolinking); rebuild the app after installing:
 
 ```bash
 cd ios && pod install && cd ..
@@ -94,6 +94,7 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackAsyncStorage(AsyncStorage)` | Shows AsyncStorage, editable |
 | `trackMMKV(storage, name?)` | Shows an MMKV instance, editable |
 | `trackStorage(name, adapter)` | Custom storage via `all`, `set`, `remove` |
+| `trackUserDefaults(suite, name?)` | Adds a UserDefaults suite, such as an App Group (iOS) |
 | `command(name, title, run, { arg })` | Registers a command for the Commands tab |
 | `log(...args)` | Writes to RentGen logs without touching the console |
 | `trackSQLite(name, db)` | expo-sqlite or op-sqlite database: tables and SQL |
@@ -108,11 +109,16 @@ Call it as early as possible, before the rest of the app code, so the first logs
 | `trackUrql(client)` | urql queries, mutations and subscriptions |
 | `trackRelay(environment)` | Relay operations and store records |
 | `trackQueries(name, adapter)` | Any other cache through `{ list, subscribe, actions }` |
-| `wrapAnalytics(provider, instance)` | Mirrors `logEvent`, `track`, `identify` and similar calls |
-| `analytics(provider, name, params)` | Sends one analytics event by hand |
+| `wrapAnalytics(provider, instance)` | Mirrors the calls of an analytics SDK |
+| `analytics(provider, name, params, kind?)` | Sends one analytics event by hand |
 | `onPush(handler)` | Receives test pushes sent from the debugger |
+| `pushSamples(list)` | Push payloads of your app, offered in the debugger's Samples menu |
+| `setPushToken(token, { env? })` | Sends the device push token (APNs hex or FCM) to RentGen, again after every reconnect; `env` is `'sandbox'` or `'production'` |
+| `subscribeToTopic(topic)`, `unsubscribeFromTopic(topic)` | Calls Firebase if the app has it and records the topic for the debugger; the promise rejects if Firebase fails |
+| `trackTopicSubscribe(topic, error?)`, `trackTopicUnsubscribe(topic, error?)` | Only records a subscription you made yourself |
+| `trackFirebaseMessaging(messaging())` | Records every `subscribeToTopic` and `unsubscribeFromTopic` call of `@react-native-firebase/messaging` |
 
-`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `ignoreUrls`, `maxBodySize`, `force`.
+`connect` options: `name`, `host`, `port` (9797), `console`, `network`, `errors`, `websocket`, `layout`, `testing`, `nativeStorage`, `nativeDatabases`, `ignoreUrls`, `maxBodySize`, `force`. Native storage and SQLite files show up on their own; set `nativeStorage: false` or `nativeDatabases: false` to hide them.
 
 After the first snapshot, Redux and Zustand state is sent only as changes, so a large tree does not slow the app down.
 
@@ -137,8 +143,20 @@ rentgen.trackQueryClient(queryClient);
 rentgen.trackSQLite('app.db', db);
 rentgen.wrapAnalytics('Firebase', analytics());
 rentgen.wrapAnalytics('Amplitude', amplitude);
+rentgen.wrapAnalytics('Sentry', Sentry);
+rentgen.wrapAnalytics('AppMetrica', AppMetrica);
+rentgen.wrapAnalytics('AppsFlyer', appsFlyer);
 rentgen.onPush((payload) => handleNotification(payload));
+rentgen.pushSamples([
+  { name: 'Open notifications', payload: { title: 'Hi', body: 'You have news', data: { to_screen: 'notifications' } } },
+  { name: 'Open a car', payload: { title: 'New price', body: 'Tap to open', data: { action: 'open_car', car_id: '42' } } },
+]);
+rentgen.setPushToken(token);
 ```
+
+In RentGen the Push tab can also send a system push: a real notification with a banner through the iOS Simulator (`xcrun simctl push`) or an Android emulator (an FCM message over `adb`, which needs `adb root`), so it goes through your app's own notification code.
+
+`wrapAnalytics` knows the methods of Firebase Analytics, Crashlytics, Sentry, Amplitude, AppMetrica, AppsFlyer, Mixpanel, PostHog, Adjust, Facebook App Events, CleverTap and Braze. The provider is chosen by the name you pass. Any other SDK works through common names such as `logEvent`, `track` or `reportEvent`, and a third argument maps its own methods: `wrapAnalytics('MyTracker', tracker, { send: 'event' })`. Sentry console and network breadcrumbs are skipped, because Logs and Network already show them.
 
 The layout inspector needs nothing: it reads the React tree from the commits that happen after `connect()`, so call `connect()` before `AppRegistry.registerComponent`.
 
@@ -178,6 +196,21 @@ const off = rentgen.trackQueries('Repository', {
   invalidateAll: () => cache.clear(),
 });
 ```
+
+### Pushes to real devices
+
+In the Push tab choose System push and the Device target. On iOS RentGen sends a real APNs push with your APNs key to the token from `setPushToken`. On Android it sends the payload to the SDK over the debugger connection, no FCM and no root needed: the SDK calls your `onPush` handlers, then hands the message to your app's `FirebaseMessagingService.onMessageReceived` if the app has one (found by reflection, the SDK has no Firebase dependency), otherwise posts a local notification on the `rentgen_push` channel. On iOS the same message posts a local notification and calls `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` if your app delegate implements it. In Expo Go or without the native module only the `onPush` handlers run.
+
+### Push topics
+
+Google keeps topic subscriptions and does not let anyone read them back, so the SDK remembers them itself and reports them to the debugger. If the app uses `@react-native-firebase/messaging`, one line is enough and your own calls stay as they are:
+
+```ts
+import messaging from '@react-native-firebase/messaging';
+rentgen.trackFirebaseMessaging(messaging());
+```
+
+Otherwise call `rentgen.subscribeToTopic('news')`: the native module finds Firebase Messaging in the app and calls it, or only records the topic when there is none. A failed call does not change the list. The list is kept by the native module between launches (without it, only in memory) and sent again after every reconnect. Subscriptions made before the SDK was added, or on your server, are not in it.
 
 ### Network rules
 
@@ -249,9 +282,11 @@ src/                         TypeScript client
 │   ├── errors.ts            global errors and unhandled rejections
 │   ├── nativeLogs.ts        OSLog and logcat polling
 │   ├── plugins.ts           plugin API
-│   ├── push.ts              test pushes and deep links
+│   ├── push.ts              test pushes, push token, device pushes, deep links
+│   ├── topics.ts            push topic subscriptions
 │   ├── state.ts             Redux, Zustand, state diffs
 │   ├── storage.ts           AsyncStorage, MMKV, custom storage
+│   ├── nativeStores.ts      UserDefaults, SharedPreferences, DataStore, SQLite files
 │   ├── analytics/           analytics feed and wrappers
 │   ├── database/            database adapters and SQL runner
 │   ├── layout/              component tree, frames, highlight
@@ -267,13 +302,15 @@ ios/                         Objective-C native module
 ├── Cache/                   cache inspector, file kinds
 ├── Inspect/                 on-device highlight
 ├── Logs/                    OSLogStore reader
-└── Metrics/                 frame monitor, CPU/RAM, view counter
+├── Metrics/                 frame monitor, CPU/RAM, view counter
+└── Push/                    local notification, app delegate delivery, Firebase topics
 android/src/main/java/com/rentgen/   Kotlin native module
 ├── RentgenNativeModule.kt, RentgenNativePackage.kt
 ├── cache/                   cache inspector, file kinds, sources
 ├── inspect/                 on-device highlight
 ├── logs/                    logcat reader
-└── metrics/                 frame monitor, process stats, display, views
+├── metrics/                 frame monitor, process stats, display, views
+└── push/                    FirebaseMessagingService and topics by reflection, local notification
 ```
 
 ## Development

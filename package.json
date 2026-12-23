@@ -41,6 +41,7 @@
     "src",
     "ios",
     "android/build.gradle",
+    "android/consumer-rules.pro",
     "android/src",
     "rentgen-react-native.podspec",
     "scripts",

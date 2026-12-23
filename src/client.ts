@@ -10,22 +10,24 @@ import { hookConsole, logMessage } from './features/console';
 import { hookErrors } from './features/errors';
 import { LayoutInspector } from './features/layout/inspector';
 import { NativeLogs } from './features/nativeLogs';
+import { NativeStores } from './features/nativeStores';
 import { NavigationTracker } from './features/navigation/tracker';
 import { NetworkInspector } from './features/network/inspector';
 import { PerformanceMonitor } from './features/performance/monitor';
 import { Plugins } from './features/plugins';
 import { PushSimulator } from './features/push';
-import type { PushHandler } from './features/push';
 import { apolloAdapter } from './features/query/adapters/apollo';
 import { relayAdapter } from './features/query/adapters/relay';
 import { rtkQueryAdapter } from './features/query/adapters/rtk';
 import { swrAdapter } from './features/query/adapters/swr';
 import { tanstackAdapter } from './features/query/adapters/tanstack';
 import { urqlAdapter } from './features/query/adapters/urql';
+import type { PushHandler, PushSample, PushTokenOptions } from './features/push';
 import { QueryTracker } from './features/query/tracker';
 import type { QueryAdapter } from './features/query/types';
 import { StateTracker } from './features/state';
 import { StorageTracker, asyncStorageAdapter, mmkvAdapter } from './features/storage';
+import { TopicTracker } from './features/topics';
 import { TestDriver } from './features/testing/driver';
 import { WebSocketInspector } from './features/websocket/inspector';
 import type { Plugin, PluginOptions, RentgenOptions, StorageAdapter, Store } from './types';
@@ -51,7 +53,9 @@ export class RentgenClient {
   private readonly analyticsTracker = new AnalyticsTracker(this.connection);
   private readonly nativeLogs = new NativeLogs(this.connection);
   private readonly pushes = new PushSimulator(this.connection);
+  private readonly topics = new TopicTracker(this.connection);
   private readonly testing = new TestDriver(this.connection);
+  private readonly natives = new NativeStores();
 
   connect(options: RentgenOptions = {}): this {
     const dev = typeof __DEV__ !== 'undefined' && !!__DEV__;
@@ -65,6 +69,7 @@ export class RentgenClient {
     if (resolved.websocket !== false) this.websockets.hook();
     if (resolved.layout !== false) this.layout.attach();
     if (resolved.testing !== false) this.testing.attach();
+    if (resolved.nativeDatabases !== false) this.databases.setDiscovery(() => this.natives.databases());
     this.commands.registerBuiltins();
     this.connection.start({
       onOpen: () => this.onOpen(),
@@ -103,6 +108,23 @@ export class RentgenClient {
     if (typeof mmkv.addOnValueChangedListener === 'function') {
       mmkv.addOnValueChangedListener(() => this.storages.schedule(name));
     }
+  }
+
+  trackUserDefaults(suite: string, name?: string): void {
+    this.natives.addSuite(suite, name);
+    this.syncNativeStorage();
+  }
+
+  private syncNativeStorage(): Promise<void> {
+    if (this.connection.options.nativeStorage === false || !this.natives.available) return Promise.resolve();
+    return this.natives
+      .stores()
+      .then((list) => {
+        for (const [name, adapter] of list) {
+          if (!this.storages.has(name)) this.storages.track(name, adapter);
+        }
+      })
+      .catch(() => {});
   }
 
   trackStorage(name: string, adapter: StorageAdapter): void {
@@ -159,8 +181,8 @@ export class RentgenClient {
     return this.queries.track(name, adapter);
   }
 
-  analytics(provider: string, name: string, params?: unknown): void {
-    this.analyticsTracker.event(provider, name, params);
+  analytics(provider: string, name: string, params?: unknown, kind?: string): void {
+    this.analyticsTracker.event(provider, name, params, kind);
   }
 
   wrapAnalytics<T extends object>(provider: string, instance: T, methods?: Record<string, string>): T {
@@ -169,6 +191,34 @@ export class RentgenClient {
 
   onPush(handler: PushHandler): () => void {
     return this.pushes.onPush(handler);
+  }
+
+  pushSamples(list: PushSample[]): void {
+    this.pushes.setSamples(list);
+  }
+
+  setPushToken(token: string, options?: PushTokenOptions): void {
+    this.pushes.setPushToken(token, options);
+  }
+
+  subscribeToTopic(topic: string): Promise<void> {
+    return this.topics.change(true, topic);
+  }
+
+  unsubscribeFromTopic(topic: string): Promise<void> {
+    return this.topics.change(false, topic);
+  }
+
+  trackTopicSubscribe(topic: string, error?: unknown): void {
+    this.topics.record(true, topic, error);
+  }
+
+  trackTopicUnsubscribe(topic: string, error?: unknown): void {
+    this.topics.record(false, topic, error);
+  }
+
+  trackFirebaseMessaging(messaging: any): () => void {
+    return this.topics.trackFirebase(messaging);
   }
 
   plugin(options: PluginOptions): Plugin {
@@ -183,10 +233,14 @@ export class RentgenClient {
     this.states.resetSent();
     this.connection.sendRaw(JSON.stringify(hello(this.connection.options.name)));
     this.commands.send();
+    this.pushes.sendSamples();
+    this.pushes.sendToken();
+    this.topics.send();
     this.plugins.sendAll();
     this.connection.flush();
     this.states.pushAll();
     this.storages.pushAll();
+    this.syncNativeStorage();
     this.databases.list();
     this.navigation.push();
     this.queries.push();
@@ -229,7 +283,7 @@ export class RentgenClient {
         this.performance.stop();
         break;
       case 'storage.refresh':
-        this.storages.pushAll();
+        this.syncNativeStorage().then(() => this.storages.pushAll());
         break;
       case 'storage.set':
         this.storages.set(String(message.name), String(message.key), String(message.value));
@@ -281,6 +335,9 @@ export class RentgenClient {
         break;
       case 'push':
         this.pushes.push(message.payload);
+        break;
+      case 'push.deliver':
+        this.pushes.deliver(message.payload);
         break;
       case 'deeplink':
         this.pushes.deeplink(String(message.url));

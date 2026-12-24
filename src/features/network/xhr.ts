@@ -1,3 +1,4 @@
+import { rawBody, rawLimit } from './body';
 import { g } from '../../utils/global';
 import { safeStringify } from '../../utils/serialize';
 
@@ -103,7 +104,7 @@ export function failXHR(xhr: any, kind: string): void {
     fire(xhr, kind);
     fire(xhr, 'loadend');
   }
-export function readResponse(xhr: any, finish: (text: string, size: number) => void, clip: (text: string) => string): void {
+export function readResponse(xhr: any, finish: (text: string, size: number, raw?: string) => void, clip: (text: string) => string): void {
     const type: string = xhr.responseType || '';
     if (type === '' || type === 'text') {
       const text: string = xhr.responseText || '';
@@ -121,7 +122,15 @@ export function readResponse(xhr: any, finish: (text: string, size: number) => v
       const contentType = String(blob.type || headerValue(xhr, 'content-type') || '').toLowerCase();
       const textual = contentType === '' || /json|text|xml|javascript|html|urlencoded|graphql/.test(contentType);
       if (!textual || size > 5000000) {
-        finish('[' + (contentType || 'binary') + ', ' + size + ' bytes]', size);
+        const label = '[' + (contentType || 'binary') + ', ' + size + ' bytes]';
+        if (size === 0 || size > rawLimit(contentType)) {
+          finish(label, size);
+          return;
+        }
+        const loader = new g.FileReader();
+        loader.onload = () => finish(label, size, String(loader.result || '').split(',')[1] || undefined);
+        loader.onerror = () => finish(label, size);
+        loader.readAsDataURL(blob);
         return;
       }
       const reader = new g.FileReader();
@@ -131,5 +140,5 @@ export function readResponse(xhr: any, finish: (text: string, size: number) => v
       return;
     }
     const length = xhr.response && xhr.response.byteLength ? xhr.response.byteLength : 0;
-    finish('[' + type + ', ' + length + ' bytes]', length);
+    finish('[' + type + ', ' + length + ' bytes]', length, rawBody(xhr.response, { 'content-type': String(headerValue(xhr, 'content-type') || '') }));
   }

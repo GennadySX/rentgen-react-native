@@ -2,7 +2,8 @@ import { METRO_NOISE } from '../../constants';
 import type { Connection } from '../../core/connection';
 import { g } from '../../utils/global';
 import { toStrings } from '../../utils/serialize';
-import { bodyToString, clipText } from './body';
+import { bodyToString, clipText, rawBody } from './body';
+import { fromBase64 } from '../../core/secure';
 import { Breakpoints } from './breakpoints';
 import { runManaged } from './managed';
 import type { ManagedState, RequestInfo } from './managed';
@@ -82,7 +83,7 @@ export class NetworkInspector {
     const doFetch = g.fetch;
     if (typeof doFetch !== 'function') return;
     const method = String(message.method || 'GET').toUpperCase();
-    const body = method === 'GET' || method === 'HEAD' || !message.body ? undefined : String(message.body);
+    const body = method === 'GET' || method === 'HEAD' || !message.body ? undefined : typeof message.bodyB64 === 'string' ? fromBase64(message.bodyB64) : String(message.body);
     Promise.resolve()
       .then(() => doFetch(String(message.url), { method, headers: toStrings(message.headers), body }))
       .catch(() => {
@@ -100,15 +101,17 @@ export class NetworkInspector {
       url: info.url,
       headers: info.headers,
       body: bodyToString(body, max),
+      bodyB64: rawBody(body, info.headers),
       ts: started,
     });
-    const finish = (text: string, size: number) => {
+    const finish = (text: string, size: number, raw?: string) => {
       this.connection.emit({
         t: 'net.end',
         id: info.id,
         status: xhr.status || 0,
         headers: parseHeaders(xhr),
         body: text,
+        bodyB64: raw,
         ms: Date.now() - started,
         size,
         error: failure,

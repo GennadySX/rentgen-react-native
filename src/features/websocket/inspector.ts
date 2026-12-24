@@ -1,15 +1,18 @@
+import { toBase64 } from '../../core/secure';
+import { BINARY_LIMIT, bytesOf } from '../network/body';
 import type { Connection } from '../../core/connection';
 import { g } from '../../utils/global';
 
 const MAX_FRAME = 100000;
 let nextId = 0;
 
-function frameData(data: unknown): { data: string; binary: boolean; size: number } {
+function frameData(data: unknown): { data: string; binary: boolean; size: number; dataB64?: string } {
   if (typeof data === 'string') {
     return { data: data.length > MAX_FRAME ? data.slice(0, MAX_FRAME) : data, binary: false, size: data.length };
   }
   const size = data && typeof (data as any).byteLength === 'number' ? (data as any).byteLength : data && typeof (data as any).size === 'number' ? (data as any).size : 0;
-  return { data: '[binary ' + size + ' bytes]', binary: true, size };
+  const bytes = size <= BINARY_LIMIT ? bytesOf(data) : undefined;
+  return { data: '[binary ' + size + ' bytes]', binary: true, size, ...(bytes ? { dataB64: toBase64(bytes) } : {}) };
 }
 
 export function originalWebSocket(): any {

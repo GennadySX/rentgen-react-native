@@ -1,7 +1,7 @@
 import type { Connection } from '../../core/connection';
 import { g, sleep } from '../../utils/global';
 import { toStrings } from '../../utils/serialize';
-import { bodyToString, clipText } from './body';
+import { bodyToString, clipText, rawBody as encodeBody } from './body';
 import type { Breakpoints } from './breakpoints';
 import type { Rule } from './rules';
 import { byteSize, isLost, transferMs } from './throttle';
@@ -10,7 +10,7 @@ import type { WireRequest, WireResponse } from './xhr';
 
 export type ManagedState = { aborted: boolean; inner: any };
 
-type Outcome = { response?: WireResponse; raw?: unknown; error?: string; kind?: string };
+type Outcome = { response?: WireResponse; raw?: unknown; encoded?: string; error?: string; kind?: string };
 
 export type RequestInfo = { id: string; method: string; url: string; headers: Record<string, string> };
 
@@ -45,7 +45,7 @@ function perform(app: any, request: WireRequest, body: unknown, state: ManagedSt
         }
         const headers = parseHeaders(x);
         try {
-          readResponse(x, (text) => resolve({ response: { status: x.status, headers, body: text }, raw: x.response }), (text) => text);
+          readResponse(x, (text, _size, encoded) => resolve({ response: { status: x.status, headers, body: text }, raw: x.response, encoded }), (text) => text);
         } catch (e) {
           resolve({ response: { status: x.status, headers, body: '' }, raw: x.response });
         }
@@ -72,7 +72,8 @@ export async function runManaged(
   const started = Date.now();
   let request: WireRequest = { method: info.method, url: info.url, headers: { ...info.headers }, body: bodyToString(rawBody, max) };
   let sendBody: unknown = rawBody;
-  connection.emit({ t: 'net.start', id, method: request.method, url: request.url, headers: request.headers, body: request.body, ts: started, action: rule.action, rule: rule.id });
+  let encoded: string | undefined;
+  connection.emit({ t: 'net.start', id, method: request.method, url: request.url, headers: request.headers, body: request.body, bodyB64: encodeBody(rawBody, request.headers), ts: started, action: rule.action, rule: rule.id });
   const end = (response: WireResponse | null, error: string) => {
     connection.emit({
       t: 'net.end',
@@ -80,6 +81,7 @@ export async function runManaged(
       status: response ? response.status : 0,
       headers: response ? response.headers : {},
       body: response ? clipText(response.body, max) : '',
+      bodyB64: encoded,
       ms: Date.now() - started,
       size: response ? response.body.length : 0,
       error,
@@ -107,7 +109,7 @@ export async function runManaged(
           headers: r.headers ? toStrings(r.headers) : request.headers,
           body,
         };
-        connection.emit({ t: 'net.update', id, method: request.method, url: request.url, headers: request.headers, body: request.body });
+        connection.emit({ t: 'net.update', id, method: request.method, url: request.url, headers: request.headers, body: request.body, bodyB64: encodeBody(sendBody, request.headers) });
       }
     }
     const wait = (rule.delayMs || 0) + transferMs(byteSize(sendBody, request.body), rule.upKbps);
@@ -138,6 +140,7 @@ export async function runManaged(
       }
       response = result.response;
       raw = result.raw;
+      encoded = result.encoded;
     }
     const receive = transferMs(byteSize(raw, response.body), rule.downKbps);
     if (receive > 0) await sleep(receive);
@@ -152,7 +155,10 @@ export async function runManaged(
       if (answer.response) {
         const r = answer.response;
         const body = typeof r.body === 'string' ? r.body : response.body;
-        if (body !== response.body) raw = undefined;
+        if (body !== response.body) {
+          raw = undefined;
+          encoded = undefined;
+        }
         response = {
           status: Number(r.status) || response.status,
           headers: r.headers ? toStrings(r.headers) : response.headers,

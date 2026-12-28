@@ -113,19 +113,53 @@ test('layout capture maps native views to components and resends the tree only w
   assert.equal(captures.at(-1).layers, true);
   assert.equal(captures.at(-1).scale, 2);
   const find = (node, test) => (test(node) ? node : node.children.reduce((found, child) => found || find(child, test), null));
-  const title = find(tree.root, (n) => n.style && n.style.color === 'red' && n.frame && n.frame[0] === 10);
+  const title = find(tree.root, (n) => n.frame && n.frame[0] === 10 && n.frame[2] === 100);
+  assert.equal(tree.lean, true);
+  assert.equal(title.style, undefined);
   assert.deepEqual(title.frame, [10, 20, 100, 30]);
   assert.equal(frame.image, 'aa');
   assert.equal(frame.layers[title.id], 'cc');
   assert.equal(frame.order.length, 2);
   assert.ok(Object.values(frame.frames).some((f) => f[0] === 5 && f[3] === 8));
 
+  const later = dbg.mark();
+  dbg.send({ t: 'layout.capture', id: 20 });
+  const full = await dbg.next((m) => m.t === 'layout', later);
+  await dbg.next((m) => m.t === 'layout.frame' && m.id === 20, later);
+  assert.equal(full.lean, false);
+  assert.equal(find(full.root, (n) => n.id === title.id).style.color, 'red');
+
   const again = dbg.mark();
   commit();
   await tick(60);
   dbg.send({ t: 'layout.capture', id: 2 });
   await dbg.next((m) => m.t === 'layout.frame' && m.id === 2, again);
+  await tick(60);
+  dbg.send({ t: 'layout.capture', id: 21 });
+  await dbg.next((m) => m.t === 'layout.frame' && m.id === 21, again);
   assert.equal(dbg.inbox.slice(again).some((m) => m.t === 'layout'), false);
+
+  dbg.send({ t: 'layout.props', id: title.id });
+  const details = await dbg.next((m) => m.t === 'layout.props', again);
+  assert.equal(details.id, title.id);
+  assert.equal(details.style.color, 'red');
+
+  const lean = dbg.mark();
+  const added = { ...host('RCTView', [0, 0, 0, 0], { testID: 'new-screen', style: { color: 'blue' } }), stateNode: { _nativeTag: 77 } };
+  fiber.current.child.sibling = added;
+  captured = { ...captured, nodes: [...captured.nodes, [77, 0, 0, 390, 844, 'bb']] };
+  commit();
+  await tick(60);
+  dbg.send({ t: 'layout.capture', id: 22, lean: true });
+  const changed = await dbg.next((m) => m.t === 'layout', lean);
+  const shown = await dbg.next((m) => m.t === 'layout.frame' && m.id === 22, lean);
+  const screen = find(changed.root, (n) => n.props.testID === 'new-screen');
+  assert.equal(changed.lean, true);
+  assert.equal(shown.layers[screen.id], 'bb');
+  await tick(60);
+  dbg.send({ t: 'layout.capture', id: 23, lean: true });
+  await dbg.next((m) => m.t === 'layout.frame' && m.id === 23, lean);
+  assert.equal(dbg.inbox.slice(lean).filter((m) => m.t === 'layout').length, 1);
 
   captured = { error: 'no activity' };
   dbg.send({ t: 'layout.capture', id: 3 });

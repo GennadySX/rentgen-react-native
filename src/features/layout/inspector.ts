@@ -3,15 +3,16 @@ import { nativeModule, reactNative } from '../../core/device';
 import { g } from '../../utils/global';
 import { onCommit } from '../../utils/react';
 import { formatArg } from '../../utils/serialize';
-import { FiberIds, buildTree, clearFrames, findNode, hostTag, unionFrames } from './tree';
-import type { Frame, HostRef, LayoutNode } from './tree';
+import { FiberIds, buildTree, cachedDetails, clearFrames, findNode, hostTag, leanDetails, shapeOf, unionFrames } from './tree';
+import type { Details, Frame, HostRef, LayoutNode } from './tree';
 
 const MEASURE_TIMEOUT_MS = 1500;
 const MAX_MEASURED = 3000;
 const CAPTURE_TIMEOUT_MS = 6000;
-const TREE_COOLDOWN = 8;
+const LEAN_COOLDOWN = 3;
+const FULL_COOLDOWN = 8;
 
-type Built = { tree: LayoutNode; hosts: HostRef[]; roots: number };
+type Built = { tree: LayoutNode; hosts: HostRef[]; roots: number; lean: boolean };
 type Captured = {
   screen?: { width: number; height: number; scale: number };
   rect?: Frame;
@@ -58,7 +59,12 @@ export class LayoutInspector {
   private dirty = true;
   private capturing = false;
   private nextTree = 0;
+  private nextFull = 0;
+  private fullWanted = false;
   private sentTree = '';
+  private sentShape = '';
+  private fibers = new Map<string, any>();
+  private fullDetails: Details | null = null;
 
   constructor(connection: Connection) {
     this.connection = connection;
@@ -73,17 +79,20 @@ export class LayoutInspector {
 
   reset(): void {
     this.sentTree = '';
+    this.sentShape = '';
     this.dirty = true;
     this.nextTree = 0;
+    this.nextFull = 0;
   }
 
-  async refresh(): Promise<void> {
+  async refresh(message: any = {}): Promise<void> {
     try {
-      const { tree, hosts, roots } = this.build();
+      const built = this.build(message.lean === true);
+      const { tree, hosts } = built;
       await this.measure(hosts);
       unionFrames(tree);
       this.last = tree;
-      this.emitTree(tree, hosts.length, roots);
+      this.emitTree(built, true);
     } catch (e) {
       this.connection.emit({ t: 'layout', root: null, error: formatArg(e), ts: Date.now() });
     }
@@ -99,16 +108,19 @@ export class LayoutInspector {
     this.capturing = true;
     try {
       const forced = !!message.reset || !this.built;
+      const full = !forced && message.lean !== true && this.fullWanted && Date.now() >= this.nextFull;
       let fresh = false;
       let spent = 0;
-      if (forced || (this.dirty && Date.now() >= this.nextTree)) {
+      if (forced || full || (this.dirty && Date.now() >= this.nextTree)) {
         const started = Date.now();
         this.dirty = false;
-        this.built = this.build();
+        this.fullWanted = !full;
+        this.built = this.build(!full);
         spent = Date.now() - started;
         fresh = true;
       }
-      const { tree, hosts, roots } = this.built as Built;
+      const built = this.built as Built;
+      const { tree, hosts } = built;
       const byTag = new Map<number, LayoutNode>();
       for (const host of hosts) {
         const tag = hostTag(host.fiber.stateNode);
@@ -146,9 +158,11 @@ export class LayoutInspector {
       this.last = tree;
       if (fresh) {
         const started = Date.now();
-        this.emitTree(tree, hosts.length, roots, forced);
-        spent += Date.now() - started;
-        this.nextTree = Date.now() + spent * TREE_COOLDOWN;
+        this.emitTree(built, forced);
+        const now = Date.now();
+        spent += now - started;
+        this.nextTree = now + spent * LEAN_COOLDOWN;
+        if (full) this.nextFull = now + spent * FULL_COOLDOWN;
       }
       this.connection.emit({
         t: 'layout.frame',
@@ -170,19 +184,35 @@ export class LayoutInspector {
     }
   }
 
-  private build(): Built {
-    const RN = reactNative();
-    const flatten = RN && RN.StyleSheet && typeof RN.StyleSheet.flatten === 'function'
-      ? (style: unknown) => RN.StyleSheet.flatten(style)
-      : (style: unknown) => style;
+  details(id: string): void {
+    const fiber = this.fibers.get(id);
+    if (!fiber) return;
+    const { props, style } = this.summaries()(fiber);
+    this.connection.emit({ t: 'layout.props', id, props, style: style === undefined ? null : style, ts: Date.now() });
+  }
+
+  private summaries(): Details {
+    if (!this.fullDetails) {
+      const RN = reactNative();
+      this.fullDetails = cachedDetails(RN && RN.StyleSheet && typeof RN.StyleSheet.flatten === 'function'
+        ? (style: unknown) => RN.StyleSheet.flatten(style)
+        : (style: unknown) => style);
+    }
+    return this.fullDetails;
+  }
+
+  private build(lean: boolean): Built {
+    const details = lean ? leanDetails : this.summaries();
+    const fibers = new Map<string, any>();
     const hosts: HostRef[] = [];
     const screens: LayoutNode[] = [];
     this.roots.forEach((root) => {
       if (!root || !root.current) return;
-      screens.push(buildTree(root.current, this.ids, flatten, hosts));
+      screens.push(buildTree(root.current, this.ids, details, hosts, fibers));
     });
     const tree: LayoutNode = screens.length === 1 ? screens[0] : { id: 'root', name: 'Root', host: false, props: {}, children: screens.flatMap((s) => s.children) };
-    return { tree, hosts, roots: screens.length };
+    this.fibers = fibers;
+    return { tree, hosts, roots: screens.length, lean };
   }
 
   private async measure(hosts: HostRef[]): Promise<void> {
@@ -191,17 +221,25 @@ export class LayoutInspector {
     await Promise.race([Promise.all(hosts.slice(0, MAX_MEASURED).map(measure)), timeout]);
   }
 
-  private emitTree(tree: LayoutNode, nodes: number, roots: number, force = true): void {
-    const signature = JSON.stringify(tree, (key, value) => (key === 'frame' ? undefined : value));
-    if (!force && signature === this.sentTree) return;
-    this.sentTree = signature;
+  private emitTree({ tree, hosts, roots, lean }: Built, force: boolean): void {
+    const shape = shapeOf(tree);
+    if (lean) {
+      if (!force && shape === this.sentShape) return;
+      this.sentTree = '';
+    } else {
+      const signature = JSON.stringify(tree, (key, value) => (key === 'frame' ? undefined : value));
+      if (!force && signature === this.sentTree) return;
+      this.sentTree = signature;
+    }
+    this.sentShape = shape;
     const RN = reactNative();
     const window = RN && RN.Dimensions ? RN.Dimensions.get('window') : null;
     this.connection.emit({
       t: 'layout',
       screen: window ? { width: window.width, height: window.height, scale: window.scale } : null,
       root: tree,
-      nodes,
+      nodes: hosts.length,
+      lean,
       ts: Date.now(),
       error: roots ? '' : 'No React root yet: call rentgen.connect() before AppRegistry.registerComponent',
     });

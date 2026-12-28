@@ -324,10 +324,13 @@ export class RentgenClient {
         this.cache.remove(String(message.root), text(message.path));
         break;
       case 'layout.refresh':
-        this.layout.refresh();
+        this.layout.refresh(message);
         break;
       case 'layout.capture':
         this.layout.capture(message);
+        break;
+      case 'layout.props':
+        this.layout.details(String(message.id));
         break;
       case 'layout.highlight':
         this.layout.highlight(message.id ? String(message.id) : null);

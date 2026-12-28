@@ -67,9 +67,42 @@ export class FiberIds {
   }
 }
 
+export type Summary = { props: Record<string, unknown>; style?: unknown };
+
+export type Details = (fiber: any) => Summary;
+
+export function leanDetails(fiber: any): Summary {
+  const testID = fiber.memoizedProps && fiber.memoizedProps.testID;
+  return { props: typeof testID === 'string' ? { testID: summarizeProp(testID) } : {} };
+}
+
+export function cachedDetails(flatten: (style: unknown) => unknown): Details {
+  const cache = new WeakMap<object, Summary>();
+  return (fiber) => {
+    const source = fiber.memoizedProps;
+    if (!source || typeof source !== 'object') return { props: {} };
+    let known = cache.get(source);
+    if (!known) {
+      known = summarizeProps(source, flatten);
+      cache.set(source, known);
+    }
+    return known;
+  };
+}
+
+export function shapeOf(root: LayoutNode): string {
+  const out: string[] = [];
+  const walk = (node: LayoutNode) => {
+    out.push(node.id, node.name, node.text || '', String(node.props.testID || ''), String(node.children.length));
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return out.join('\u0001');
+}
+
 export type HostRef = { node: LayoutNode; fiber: any };
 
-export function buildTree(rootFiber: any, ids: FiberIds, flatten: (style: unknown) => unknown, hosts: HostRef[]): LayoutNode {
+export function buildTree(rootFiber: any, ids: FiberIds, details: Details, hosts: HostRef[], fibers: Map<string, any>): LayoutNode {
   const root: LayoutNode = { id: 'root', name: 'Root', host: false, props: {}, children: [] };
   let count = 0;
   const walk = (fiber: any, parent: LayoutNode, depth: number) => {
@@ -79,10 +112,11 @@ export function buildTree(rootFiber: any, ids: FiberIds, flatten: (style: unknow
       const tag = child.tag;
       if (COMPOSITE.has(tag) || tag === HOST_COMPONENT) {
         const name = componentName(child.type) || (tag === HOST_COMPONENT ? 'Host' : 'Anonymous');
-        const { props, style } = summarizeProps(child.memoizedProps, flatten);
+        const { props, style } = details(child);
         const node: LayoutNode = { id: ids.of(child), name, host: tag === HOST_COMPONENT, props, children: [] };
         if (style !== undefined) node.style = style;
         parent.children.push(node);
+        fibers.set(node.id, child);
         count++;
         if (tag === HOST_COMPONENT) hosts.push({ node, fiber: child });
         target = node;

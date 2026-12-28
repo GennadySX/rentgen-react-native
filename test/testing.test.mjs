@@ -31,6 +31,11 @@ before(async () => {
   const failing = { tag: 0, type: Pressable, memoizedProps: { testID: 'broken', onPress: () => { throw new Error('boom'); } }, child: null, sibling: null };
   pressable.sibling = failing;
   failing.sibling = { tag: 0, type: Pressable, memoizedProps: { testID: 'slow', onPress: () => new Promise(() => {}) }, child: null, sibling: null };
+  const late = { tag: 0, type: Pressable, memoizedProps: { testID: 'late', onChangeText: () => setTimeout(() => {
+    calls.push(['rendered']);
+    globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot(1, { current: { tag: 3, child: pressable } });
+  }, 120) }, child: null, sibling: null };
+  failing.sibling.sibling = late;
   globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot(1, { current: { tag: 3, child: pressable } });
 });
 
@@ -70,6 +75,13 @@ test('test.type calls onChangeText and optionally onSubmitEditing', async () => 
   const r = await result('t4');
   assert.equal(r.ok, true);
   assert.deepEqual(calls, [['change', 'ann@test.io'], ['submit', 'ann@test.io']]);
+});
+
+test('test.type answers after React has rendered the change', async () => {
+  calls.length = 0;
+  dbg.send({ t: 'test.type', id: 't8', testID: 'late', text: 'x' });
+  assert.equal((await result('t8')).ok, true);
+  assert.deepEqual(calls, [['rendered']]);
 });
 
 test('test.exists answers whether a testID is on screen', async () => {

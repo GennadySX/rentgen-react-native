@@ -7,6 +7,7 @@ import { findByTestID, findHandler } from './fibers';
 declare const require: (name: string) => any;
 
 const HANDLER_WAIT_MS = 1000;
+const COMMIT_WAIT_MS = 300;
 
 const RECORDED: Record<string, 'tap' | 'type'> = { onPress: 'tap', onChangeText: 'type' };
 
@@ -46,6 +47,7 @@ export class TestDriver {
   private readonly wrapped = new WeakMap<Function, Map<string, Function>>();
   private recording = false;
   private driving = false;
+  private commits = 0;
   private instrumented = false;
 
   constructor(connection: Connection) {
@@ -55,6 +57,7 @@ export class TestDriver {
   attach(): void {
     onCommit((root) => {
       this.roots.add(root);
+      this.commits++;
     });
     this.instrument();
   }
@@ -99,14 +102,28 @@ export class TestDriver {
       return;
     }
     this.driving = true;
+    const before = this.commits;
     try {
       await this.settle(run(fibers));
+      await this.rendered(before);
       this.connection.emit({ t: 'test.result', id, ok: true, error: '' });
     } catch (e) {
       this.connection.emit({ t: 'test.result', id, ok: false, error: formatArg(e) });
     } finally {
       this.driving = false;
     }
+  }
+
+  private async rendered(before: number): Promise<void> {
+    const deadline = Date.now() + COMMIT_WAIT_MS;
+    while (this.commits === before && Date.now() < deadline) await this.pause(10);
+    await this.pause(0);
+  }
+
+  private pause(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      g.setTimeout(resolve, ms);
+    });
   }
 
   private settle(work: unknown): Promise<void> {

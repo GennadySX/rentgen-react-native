@@ -1,9 +1,12 @@
 import type { Connection } from '../../core/connection';
+import { g } from '../../utils/global';
 import { onCommit } from '../../utils/react';
 import { formatArg } from '../../utils/serialize';
 import { findByTestID, findHandler } from './fibers';
 
 declare const require: (name: string) => any;
+
+const HANDLER_WAIT_MS = 1000;
 
 const RECORDED: Record<string, 'tap' | 'type'> = { onPress: 'tap', onChangeText: 'type' };
 
@@ -97,13 +100,34 @@ export class TestDriver {
     }
     this.driving = true;
     try {
-      await run(fibers);
+      await this.settle(run(fibers));
       this.connection.emit({ t: 'test.result', id, ok: true, error: '' });
     } catch (e) {
       this.connection.emit({ t: 'test.result', id, ok: false, error: formatArg(e) });
     } finally {
       this.driving = false;
     }
+  }
+
+  private settle(work: unknown): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let answered = false;
+      const timer = g.setTimeout(() => {
+        answered = true;
+        resolve();
+      }, HANDLER_WAIT_MS);
+      Promise.resolve(work).then(
+        () => {
+          g.clearTimeout(timer);
+          resolve();
+        },
+        (e) => {
+          g.clearTimeout(timer);
+          if (answered) throw e;
+          reject(e);
+        },
+      );
+    });
   }
 
   wrapProps(props: any): any {

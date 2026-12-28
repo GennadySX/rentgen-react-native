@@ -238,6 +238,23 @@ The Tests tab in RentGen runs scenarios against the connected app: mocks, deep l
 
 Android emulator and USB device: `adb reverse tcp:9797 tcp:9797`.
 
+#### E2E tests in CI
+
+`rentgen e2e` runs the same tests without the desktop app, on an Android emulator or an iOS simulator that shows no window:
+
+```sh
+rentgen e2e e2e/ --app android/app/build/outputs/apk/release/app-release.apk --junit reports/android.xml
+rentgen e2e e2e/ --app build/Build/Products/Release-iphonesimulator/App.app --junit reports/ios.xml
+```
+
+CI has no Metro, so build the app with a bundled JS file. `__DEV__` is `false` there, and `connect()` does nothing unless you pass `force`. Turn it on only in the build for tests, never in the one you ship:
+
+```ts
+rentgen.connect({ name: 'MyApp', force: E2E_BUILD });
+```
+
+A release build of Android blocks plain connections to localhost by default. Allow them in the test build with `android:usesCleartextTraffic="true"`. On iOS the CLI passes its port to the app with the launch argument `-RentgenPort`, so it works while RentGen is open on the same Mac.
+
 ### Simulated location
 
 The Location tab of RentGen puts the app at any point on the map or moves it along a route. Emulators and phones with Android 12 or newer connected over adb need nothing from the SDK. On other phones the SDK feeds the GPS and network providers itself. Android asks you to allow it once:

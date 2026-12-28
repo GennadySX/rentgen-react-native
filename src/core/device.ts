@@ -31,6 +31,17 @@ export function detectHost(): string {
   return 'localhost';
 }
 
+export function launchPort(): number | null {
+  try {
+    const RN = reactNative();
+    if (!RN || !RN.Platform || RN.Platform.OS !== 'ios' || !RN.Settings) return null;
+    const port = Number(RN.Settings.get('RentgenPort'));
+    return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export function canCaptureLayout(): boolean {
   const native = nativeModule();
   return !!native && typeof native.captureLayout === 'function';

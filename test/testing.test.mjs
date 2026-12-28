@@ -30,6 +30,7 @@ before(async () => {
   input.return = pressable;
   const failing = { tag: 0, type: Pressable, memoizedProps: { testID: 'broken', onPress: () => { throw new Error('boom'); } }, child: null, sibling: null };
   pressable.sibling = failing;
+  failing.sibling = { tag: 0, type: Pressable, memoizedProps: { testID: 'slow', onPress: () => new Promise(() => {}) }, child: null, sibling: null };
   globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot(1, { current: { tag: 3, child: pressable } });
 });
 
@@ -56,6 +57,11 @@ test('test.tap reports a missing testID and a throwing handler', async () => {
   const thrown = await result('t3');
   assert.equal(thrown.ok, false);
   assert.match(thrown.error, /boom/);
+});
+
+test('test.tap answers while a slow handler is still running', async () => {
+  dbg.send({ t: 'test.tap', id: 't7', testID: 'slow' });
+  assert.equal((await dbg.next((m) => m.t === 'test.result' && m.id === 't7', 0, 3000)).ok, true);
 });
 
 test('test.type calls onChangeText and optionally onSubmitEditing', async () => {

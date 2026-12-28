@@ -1,7 +1,7 @@
 import { DEFAULT_MAX_BODY, DEFAULT_PORT, HANDSHAKE_MS, MAX_QUEUE, RETRY_MS } from '../constants';
 import type { Message, RentgenOptions, ResolvedOptions } from '../types';
 import { g } from '../utils/global';
-import { detectHost } from './device';
+import { detectHost, launchPort } from './device';
 import { SecureSession } from './secure';
 
 export type ConnectionHandlers = {
@@ -68,10 +68,11 @@ export class Connection {
   private connect(): void {
     const WS = g.__RENTGEN_ORIGINAL_WS__ || g.WebSocket;
     if (!WS) return;
-    const host = this.options.host || detectHost();
+    const port = launchPort();
+    const host = port ? 'localhost' : this.options.host || detectHost();
     let socket: any;
     try {
-      socket = new WS('ws://' + host + ':' + this.options.port);
+      socket = new WS('ws://' + host + ':' + (port || this.options.port));
     } catch (e) {
       this.scheduleRetry();
       return;

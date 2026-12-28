@@ -1,10 +1,11 @@
 import { chacha20poly1305 } from '@noble/ciphers/chacha';
-import { bytesToUtf8, concatBytes, utf8ToBytes } from '@noble/ciphers/utils';
+import { concatBytes } from '@noble/ciphers/utils';
 import { ed25519, x25519 } from '@noble/curves/ed25519';
 import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha2';
 import { SECURE } from '../constants';
 import { g } from '../utils/global';
+import { decodeUtf8, encodeUtf8 } from '../utils/utf8';
 import { nativeModule } from './device';
 
 const PROTOCOL = 'rentgen-sec-v1';
@@ -60,9 +61,9 @@ export function randomBytes(count: number): Uint8Array {
     } catch (e) {
     }
   }
-  let seed = utf8ToBytes(String(Date.now()) + ':' + String(Math.random()) + ':' + String(fallbackCounter++));
+  let seed = encodeUtf8(String(Date.now()) + ':' + String(Math.random()) + ':' + String(fallbackCounter++));
   for (let i = 0; i < count; i += 32) {
-    seed = sha256(concatBytes(seed, utf8ToBytes(String(Math.random()))));
+    seed = sha256(concatBytes(seed, encodeUtf8(String(Math.random()))));
     out.set(seed.subarray(0, Math.min(32, count - i)), i);
   }
   return out;
@@ -82,8 +83,8 @@ function verifyToken(token: string, key: Uint8Array): any {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   try {
-    if (!ed25519.verify(fromBase64(parts[1]), utf8ToBytes(parts[0]), key)) return null;
-    return JSON.parse(bytesToUtf8(fromBase64(parts[0])));
+    if (!ed25519.verify(fromBase64(parts[1]), encodeUtf8(parts[0]), key)) return null;
+    return JSON.parse(decodeUtf8(fromBase64(parts[0])));
   } catch (e) {
     return null;
   }
@@ -119,11 +120,11 @@ export class SecureSession {
     const device = fromBase64(claims.pk);
     const peer = fromBase64(message.epk);
     if (device.length !== 32 || peer.length !== 32) return false;
-    const transcript = concatBytes(utf8ToBytes(PROTOCOL), this.ephemeral, this.salt, peer, utf8ToBytes(message.cert));
+    const transcript = concatBytes(encodeUtf8(PROTOCOL), this.ephemeral, this.salt, peer, encodeUtf8(message.cert));
     try {
       if (!ed25519.verify(fromBase64(message.sig), transcript, device)) return false;
       const shared = x25519.getSharedSecret(this.secret, peer);
-      const okm = hkdf(sha256, shared, this.salt, concatBytes(utf8ToBytes(PROTOCOL), sha256(transcript)), 64);
+      const okm = hkdf(sha256, shared, this.salt, concatBytes(encodeUtf8(PROTOCOL), sha256(transcript)), 64);
       this.sendKey = okm.slice(0, 32);
       this.recvKey = okm.slice(32, 64);
     } catch (e) {
@@ -136,7 +137,7 @@ export class SecureSession {
 
   seal(text: string): string {
     const key = this.sendKey as Uint8Array;
-    const sealed = chacha20poly1305(key, nonce(this.sent++)).encrypt(utf8ToBytes(text));
+    const sealed = chacha20poly1305(key, nonce(this.sent++)).encrypt(encodeUtf8(text));
     return JSON.stringify({ t: 'enc', c: toBase64(sealed) });
   }
 
@@ -145,7 +146,7 @@ export class SecureSession {
     try {
       const plain = chacha20poly1305(this.recvKey, nonce(this.received)).decrypt(fromBase64(message.c));
       this.received++;
-      return bytesToUtf8(plain);
+      return decodeUtf8(plain);
     } catch (e) {
       return null;
     }
